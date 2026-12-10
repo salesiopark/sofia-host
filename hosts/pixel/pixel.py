@@ -175,6 +175,9 @@ def main(argv):
     if path is None:
         print(__doc__, file=sys.stderr)
         return 2
+    if not os.path.isfile(path):
+        print(f'pixel: no such file: {path}', file=sys.stderr)
+        return 2
     if not os.path.isfile(EXE):
         print(f'pixel: {EXE} is not built; run python {os.path.join(HERE, "build.py")}', file=sys.stderr)
         return 1
