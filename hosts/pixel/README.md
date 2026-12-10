@@ -2,6 +2,22 @@
 
 Sofia 프로그램이 **픽셀 화면**(가로·세로 160~800점, 없으면 640×480, RGB)에 디스플레이 객체(PNG 그림과 그 한 부분, 애니메이션 스프라이트, 점 그림, 도형, 글자, 그룹)를 띄우고 버튼·키보드·마우스·터치를 읽는 게임 호스트다. 객체는 한 번 만들면 떠 있고, 위치·회전·배율·투명도를 바꾸면 그대로 보인다. 창은 SDL3이고, 창 크기를 마우스로 바꾸면 비율을 지켜 꽉 채우고 남는 곳은 검정이다(레터박스). 규칙은 [규격.md](규격.md)에 있다.
 
+## 받아서 쓰기 (Windows)
+
+[Releases](https://github.com/salesiopark/sofia-host/releases)에서 `pixel-<버전>-win-x64.zip`을 받는다. 빌드한 `pixel.exe`가 들어 있어서 컴파일러가 필요 없다.
+
+- **IDE에서:** ide-core의 플러그인 폴더(`%APPDATA%\Sofia Core IDE\plugins\`)에 풀어 `plugins\pixel`이 되게 하고, 호스트 보기에서 설치한다. 내려받아 설치하는 기능은 준비 중이다.
+- **명령 줄에서:** [sofia-script 릴리스](https://github.com/salesiopark/sofia-script/releases)를 푼 폴더 안에 풀어 `pixel\`이 그 폴더 바로 아래에 오게 한다. 그러면 sofia-script 릴리스에 든 Python과 컴파일러를 쓴다:
+
+  ```
+  pixel\pixel.cmd pixel\examples\pixel-ex\02-breakout\main.sf
+  pixel\pixel.cmd --headless --frames 60 main.sf        (창 없이: 마지막 프레임의 CRC-32)
+  ```
+
+  PowerShell에서는 `.\pixel\pixel.cmd …`라고 쓴다. 다른 자리에 풀었다면 환경변수 `SOFIA_SCRIPT_DIR`에 sofia-script 폴더를, `SOFIA_PYTHON`에 Python을 적는다.
+
+## 파일
+
 | 파일 | 하는 일 |
 |---|---|
 | `px_core.c`, `px_core.h` | 모듈 `pixel`의 함수(크기, 버튼, 키보드·마우스·터치, 프레임, `run`), 내장 글꼴, CRC-32와 PNG 쓰기 (OS·SDL 없음) |
@@ -16,7 +32,9 @@ Sofia 프로그램이 **픽셀 화면**(가로·세로 160~800점, 없으면 640
 | `px_window.c`, `px_window.h` | SDL3 창: 레터박스, 키보드·게임패드, 프레임 시계, 그리기의 작업자 스레드(`pxw_parallel`), 물리의 작업자 스레드(`pxw_job_start`·`pxw_job_finish`, Box2D의 작업 시스템) |
 | `pixel.c` | `pixel.exe`: 인자, 시작, 한 프레임, 끝(규격 1장), 자원 루트(`--root`)에서 자원 읽기, 창 없는 모드 |
 | `pixel.py` | 실행 도구: `config.sf` 읽기 → 이 호스트용으로 `build/`에 컴파일 → `pixel.exe` 실행 |
-| `build.py` | `sofia-host/hosts/pixel/build/pixel.exe`와 `SDL3.dll` 빌드. SDL3 MinGW 패키지는 처음 한 번 `.sdl3/`에, Box2D 소스는 `.box2d/`에 내려받아(둘 다 SHA-256 확인) Box2D는 정적 라이브러리로 컴파일해 둔다. 갈무리 글꼴의 라이선스 `fonts/Galmuri-OFL.txt`를 `pixel.exe` 옆에 복사한다 |
+| `pixel.cmd` | `pixel.py`를 부르는 명령. Python은 `SOFIA_PYTHON`, 없으면 바깥 폴더의 `python\python.exe`(sofia-script 릴리스), 없으면 `python` |
+| `release.json` | 릴리스 zip에서 뺄 것과 빌드 명령(`../../tools/make_release.py`가 읽는다) |
+| `build.py` | `sofia-host/hosts/pixel/build/pixel.exe`와 `SDL3.dll` 빌드. SDL3 MinGW 패키지는 처음 한 번 `.sdl3/`에, Box2D 소스는 `.box2d/`에 내려받아(둘 다 SHA-256 확인) Box2D는 정적 라이브러리로 컴파일해 둔다. 갈무리 글꼴의 라이선스 `fonts/Galmuri-OFL.txt`와 Box2D·SDL3의 라이선스를 `pixel.exe` 옆에 복사한다 |
 | `tests.py`, `tests_expected.txt` | 시험 (창 없는 모드의 프레임 CRC, 오류 메시지, PNG 읽기, 물리) |
 | `sofia-plugin.json`, `ide/` | 이 폴더를 **IDE 플러그인 패키지**로 만든다: `ide/app/`(메인 프로세스의 플러그인 `pixel-plugin.js`, 화면 쪽 `pixel-renderer.js`·`pixel.css`, 도트·Shape·복합개체 편집기, PNG 읽기·쓰기, IDE 자동 시험 `selftest.js`), `ide/core/`(실행 코어에 올리는 호스트 정의 `hosts/pixel.js`, 완성 목록 `pixelapi.js`, Node 시험 `test/`). ide-core의 호스트 보기에서 설치하거나 ide-pixel 제품이 내장한다. 자세한 것은 [ide-pixel의 README](../../../ide-pixel/README.md) |
 

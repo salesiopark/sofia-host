@@ -155,6 +155,10 @@ def main(argv):
     # the built-in font 'galmuri' (px_galmuri.c) is Galmuri11 under the SIL Open Font License: its license goes
     # with every copy of the program
     shutil.copyfile(os.path.join(HERE, 'fonts', 'Galmuri-OFL.txt'), os.path.join(out_dir, 'Galmuri-OFL.txt'))
+    # so do the licenses of Box2D (linked in, MIT) and of the SDL3.dll copied above (zlib)
+    shutil.copyfile(os.path.join(BOX2D_DIR, 'LICENSE'), os.path.join(out_dir, 'Box2D-LICENSE.txt'))
+    if dll is not None:
+        shutil.copyfile(os.path.join(CACHE, f'SDL3-{SDL_VERSION}', 'LICENSE.txt'), os.path.join(out_dir, 'SDL3-LICENSE.txt'))
     print(exe)
     return 0
 

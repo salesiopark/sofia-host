@@ -42,6 +42,21 @@ ide-core는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만�
 위쪽 폴더의 `sofia-script/`에서 찾으므로, 개발 폴더(`Sofia/sofia-host/hosts/pixel`)에서도,
 설치한 폴더(`<설정 폴더>/plugins/pixel`)에서도 같은 코드가 동작합니다.
 
+## 릴리스
+
+호스트마다 따로 릴리스합니다(태그 `<id>-v<버전>`, 예: `pixel-v0.1.0`). 받을 파일은 [Releases](https://github.com/salesiopark/sofia-host/releases)에 있습니다.
+
+| 파일 | 내용 |
+|---|---|
+| `<id>-<버전>-win-x64.zip` | 플러그인 패키지 하나. 맨 위 폴더가 `<id>/`이고, 빌드한 런타임(`build/`)과 라이선스가 들어 있다. 시험·C 소스·설계 노트는 뺐다 |
+| `SHA256SUMS.txt` | zip의 SHA-256 |
+| [`catalog.json`](catalog.json) (이 저장소) | 받을 수 있는 패키지 목록: `id`, `name`, `version`, `description`, `platform`, `requires`(빌드하고 시험한 sofia-script 버전), `url`, `sha256`, `size`. ide-core가 이 파일을 읽어 호스트 보기에 보이고 받는다(준비 중) |
+
+만들기: `python tools/make_release.py <id>` → `dist/`에 zip과 `SHA256SUMS.txt`, `catalog.json`의 그 항목을 고친다.
+- 무엇을 뺄지와 빌드 명령은 호스트의 `release.json`에 있다.
+- 커밋하지 않은 변경이 있거나, 옆의 sofia-script가 자기 태그와 다르면 멈춘다.
+- 그다음 `catalog.json`을 커밋하고, 태그를 붙이고, 그 태그로 GitHub 릴리스를 만들어 zip과 `SHA256SUMS.txt`를 올린다.
+
 ## 라이선스
 
 [MIT](LICENSE). 함께 든 제3자 파일은 각자의 라이선스를 따릅니다.
