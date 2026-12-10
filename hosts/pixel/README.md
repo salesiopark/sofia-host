@@ -29,7 +29,7 @@ python sofia-host/hosts/pixel/tests.py
 (cd sofia-host/hosts/pixel && node --test ide/core/test)                # IDE 플러그인의 시험 (ide-core가 Sofia 폴더에 있어야 한다)
 ```
 
-**이 폴더가 놓인 자리를 추측하지 않는다.** `pixel.py`·`build.py`·`tests.py`는 Sofia 코어를 환경변수 `SOFIA_CORE_DIR`(IDE가 실행할 때 넣어 준다)에서, 없으면 위쪽 폴더의 `sofia-core/`에서 찾고, `pixel.exe`는 이 폴더의 `build/`에 둔다(옛 한 폴더 배치 `<Sofia>/2-c/hosts/pixel`만 예외로 `2-c/build/`). 그래서 `Sofia/sofia-host/hosts/pixel`에서도, 설치한 플러그인 폴더에서도 같은 코드가 돈다.
+**이 폴더가 놓인 자리를 추측하지 않는다.** `pixel.py`·`build.py`·`tests.py`는 Sofia 코어를 환경변수 `SOFIA_SCRIPT_DIR`(IDE가 실행할 때 넣어 준다)에서, 없으면 위쪽 폴더의 `sofia-script/`에서 찾고, `pixel.exe`는 이 폴더의 `build/`에 둔다(옛 한 폴더 배치 `<Sofia>/2-c/hosts/pixel`만 예외로 `2-c/build/`). 그래서 `Sofia/sofia-host/hosts/pixel`에서도, 설치한 플러그인 폴더에서도 같은 코드가 돈다.
 
 VS Code에서는 F5다. 시작 파일에 `import pixel`이 있거나 `config.sf`에 `const HOST = 'pixel'`이 있으면 확장이 이 호스트로 실행한다.
 

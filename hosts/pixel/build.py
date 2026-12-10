@@ -1,6 +1,6 @@
 """Build the pixel host: python sofia-host/hosts/pixel/build.py [--out DIR] [--release]   ->  DIR/pixel(.exe)
 
-The runtime in sofia-core/2-c/src, this host's C files, SDL3 (규격.md 1장) and Box2D (the physics, 규격.md 5.5). On
+The runtime in sofia-script/2-c/src, this host's C files, SDL3 (규격.md 1장) and Box2D (the physics, 규격.md 5.5). On
 Windows SDL3 is the MinGW package of the SDL project's release (downloaded once into .sdl3/, its SHA-256
 checked); SDL3.dll is copied next to pixel.exe. Elsewhere SDL3 comes from the system (pkg-config sdl3).
 Box2D is its release's source as it comes (downloaded once into .box2d/, its SHA-256 checked), built apart
@@ -30,9 +30,9 @@ def _is_classic():
 
 
 def _find_c_dir():
-    """The core's 2-c folder: SOFIA_CORE_DIR/2-c (the IDE sets it), else the classic place, else the first folder above this one
-    that holds it (<dir>/sofia-core/2-c or <dir>/2-c), so the host builds wherever its folder lies."""
-    env = os.environ.get('SOFIA_CORE_DIR')
+    """The core's 2-c folder: SOFIA_SCRIPT_DIR/2-c (the IDE sets it), else the classic place, else the first folder above this one
+    that holds it (<dir>/sofia-script/2-c or <dir>/2-c), so the host builds wherever its folder lies."""
+    env = os.environ.get('SOFIA_SCRIPT_DIR')
     if env:
         return os.path.join(os.path.normpath(env), '2-c')
     if _is_classic():
@@ -40,7 +40,7 @@ def _find_c_dir():
     d = HERE
     for _ in range(6):
         d = os.path.dirname(d)
-        for cand in (os.path.join(d, 'sofia-core', '2-c'), os.path.join(d, '2-c')):
+        for cand in (os.path.join(d, 'sofia-script', '2-c'), os.path.join(d, '2-c')):
             if os.path.isfile(os.path.join(cand, 'include', 'sofia.h')):
                 return os.path.normpath(cand)
     return os.path.normpath(os.path.join(HERE, '..', '..'))

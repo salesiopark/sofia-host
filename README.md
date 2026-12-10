@@ -35,6 +35,6 @@ ide-core는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만�
 
 ## 이 폴더가 놓일 수 있는 곳
 
-호스트의 코드는 자기 폴더의 위치를 추측하지 않습니다. Sofia 코어의 위치는 환경변수 `SOFIA_CORE_DIR`(IDE가 실행할 때 넣어 줌)이나
-위쪽 폴더의 `sofia-core/`에서 찾으므로, 개발 폴더(`Sofia/sofia-host/hosts/pixel`)에서도,
+호스트의 코드는 자기 폴더의 위치를 추측하지 않습니다. Sofia 코어의 위치는 환경변수 `SOFIA_SCRIPT_DIR`(IDE가 실행할 때 넣어 줌)이나
+위쪽 폴더의 `sofia-script/`에서 찾으므로, 개발 폴더(`Sofia/sofia-host/hosts/pixel`)에서도,
 설치한 폴더(`<설정 폴더>/plugins/pixel`)에서도 같은 코드가 동작합니다.

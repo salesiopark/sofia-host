@@ -20,13 +20,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def _find_sofia():
     """The Sofia folder (only the classic fallbacks below use it): three levels up in the classic layout (<Sofia>/2-c/hosts/pixel),
-    else the first folder above this one that holds sofia-core."""
+    else the first folder above this one that holds sofia-script."""
     if os.path.isfile(os.path.join(HERE, '..', '..', 'include', 'sofia.h')):
         return os.path.normpath(os.path.join(HERE, '..', '..', '..'))
     d = HERE
     for _ in range(6):
         d = os.path.dirname(d)
-        if os.path.isdir(os.path.join(d, 'sofia-core')):
+        if os.path.isdir(os.path.join(d, 'sofia-script')):
             return d
     return os.path.normpath(os.path.join(HERE, '..'))
 

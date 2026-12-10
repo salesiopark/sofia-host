@@ -2,7 +2,7 @@
 
 - 날짜: 2026-12-03
 - 결과: **기록만 했다.** 첫 모바일 버전은 지금의 CPU 합성(논리 화면 RGB 한 장을 SDL 텍스처로 확대)으로 만든다. GPU 합성은 실기기에서 측정한 뒤에 정하고, 넣는다면 CPU와 바이트가 같은지 시험하는 호스트 안의 선택적 합성기로만 넣는다(아래 "원칙").
-- 관련: [VM개발방향.md](../../sofia-core/VM개발방향.md) 9.2(모바일), 실행 단계 7(모바일 빌드), [픽셀-게임-플랫폼.md](픽셀-게임-플랫폼.md), [sfc-위치와-단일-바이너리.md](../../sofia-core/discussion/sfc-위치와-단일-바이너리.md), [외부-라이브러리와-자원-경로.md](../../sofia-core/discussion/외부-라이브러리와-자원-경로.md), [sofia-host/hosts/pixel/규격.md](../규격.md) 1장·2.1·3장·8장
+- 관련: [VM개발방향.md](../../sofia-script/VM개발방향.md) 9.2(모바일), 실행 단계 7(모바일 빌드), [픽셀-게임-플랫폼.md](픽셀-게임-플랫폼.md), [sfc-위치와-단일-바이너리.md](../../sofia-script/discussion/sfc-위치와-단일-바이너리.md), [외부-라이브러리와-자원-경로.md](../../sofia-script/discussion/외부-라이브러리와-자원-경로.md), [sofia-host/hosts/pixel/규격.md](../규격.md) 1장·2.1·3장·8장
 
 ## 앞선 일: 속도 제안 검토와 띠 병렬 (같은 날)
 
@@ -69,7 +69,7 @@ Codex는 읽기 전용으로 코드·문서와 SDL 3.4.20 헤더를 대조했다
 - **띠를 원자 카운터로 나눠 가지기**: `pxw_parallel(task, ctx, ntasks, n)`. 작업자는 띠 하나를 끝내면 `SDL_AddAtomicInt`로 다음 띠를 가져간다. 이 PC(같은 코어들)에서는 빠르기가 같다.
 - **그래픽 장치를 다시 만들 때**: `SDL_EVENT_RENDER_DEVICE_RESET`이면 화면 텍스처와 레터박스를 다시 만들고(`make_screen`), `SDL_EVENT_RENDER_DEVICE_LOST`이면 렌더러부터 다시 만든다. 화면은 프레임마다 통째로 올리므로 따로 다시 올릴 것이 없다. 둘 다 수직 동기를 다시 고른다. 이 PC에서 일으킬 수 없어 **컴파일만 확인했다**(실제 휴대폰이나 드라이버 교체에서 확인할 것).
 - **인자와 한 프레임 떼기**: `pixel.c`는 `parse_args`(설정 `cfg`) → `app_init` → `app_frame`(한 프레임, 1이면 계속) → `app_end`(마지막 그림, 오류 화면, `--shot`·`--audio-out`, 정리, 종료 코드)다. `main`은 이 넷을 부르는 루프일 뿐이라, SDL main callbacks로 옮길 때 `SDL_AppInit`/`SDL_AppIterate`/`SDL_AppQuit`에 그대로 맞는다. 남은 것: `app_init`의 상태가 전역(`cfg`, `run`)이고, 오류 화면에서 키를 기다리는 것과 창 이벤트 처리가 아직 함수 안의 작은 루프다(콜백으로 옮길 때 이벤트를 `SDL_AppEvent`로 받도록 바꿀 것).
-- **읽기와 쓰기의 경계**: 프로그램의 자원(`px.Image`, `px.Sound`)은 코어가 파일을 열지 않고 호스트의 `px.read_resource(path, limit, &bytes, &n)`으로 통째로 받는다. 호스트는 **자원 루트**(`--root`, `pixel.py`가 프로젝트 폴더를 넘김)에서 읽는다. 그래서 앱 번들에서 읽는 것(Android의 APK 안 자원은 `SDL_LoadFile`이나 `SDL_IOFromFile`)은 이 한 함수만 바꾸면 된다. 오류 메시지는 전과 같다. 남은 것: 게임이 쓰는 파일(코어의 파일 모듈 `sf_file.c`)은 아직 지금 폴더 기준이다. 휴대폰에서는 번들이 읽기 전용이므로, 쓰기는 사용자 저장 폴더(`SDL_GetPrefPath`)로 가야 한다. 이것은 파일 모듈의 경로 규칙(명세)과 함께 정할 일이라 이번에는 하지 않았다. 바이트코드(`.sfc`)를 어디서 읽을지도 [sfc-위치와-단일-바이너리.md](../../sofia-core/discussion/sfc-위치와-단일-바이너리.md)와 함께 정한다.
+- **읽기와 쓰기의 경계**: 프로그램의 자원(`px.Image`, `px.Sound`)은 코어가 파일을 열지 않고 호스트의 `px.read_resource(path, limit, &bytes, &n)`으로 통째로 받는다. 호스트는 **자원 루트**(`--root`, `pixel.py`가 프로젝트 폴더를 넘김)에서 읽는다. 그래서 앱 번들에서 읽는 것(Android의 APK 안 자원은 `SDL_LoadFile`이나 `SDL_IOFromFile`)은 이 한 함수만 바꾸면 된다. 오류 메시지는 전과 같다. 남은 것: 게임이 쓰는 파일(코어의 파일 모듈 `sf_file.c`)은 아직 지금 폴더 기준이다. 휴대폰에서는 번들이 읽기 전용이므로, 쓰기는 사용자 저장 폴더(`SDL_GetPrefPath`)로 가야 한다. 이것은 파일 모듈의 경로 규칙(명세)과 함께 정할 일이라 이번에는 하지 않았다. 바이트코드(`.sfc`)를 어디서 읽을지도 [sfc-위치와-단일-바이너리.md](../../sofia-script/discussion/sfc-위치와-단일-바이너리.md)와 함께 정한다.
 
 ## 자료
 

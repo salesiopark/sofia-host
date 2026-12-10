@@ -33,7 +33,7 @@
 
 ## 3. 정한 것과 까닭
 
-**A. 위치: 프로젝트마다 복사하는 `lib/ui`.** 폴더째 `lib/`에 복사하고 `import lib.ui as ui`로 쓴다. 게임마다 스킨과 코드를 고치기 쉽고, 외부 라이브러리의 구조([외부-라이브러리와-자원-경로.md](../../sofia-core/discussion/외부-라이브러리와-자원-경로.md): `lib/이름/main.sf`, `here()`)를 그대로 쓴다. 이 라이브러리가 그 구조를 처음 실제로 쓴 것이다(소리 두 개를 `here('click.wav')`로 가리킨다). 다른 길은 pixel에 내장하는 것이었다.
+**A. 위치: 프로젝트마다 복사하는 `lib/ui`.** 폴더째 `lib/`에 복사하고 `import lib.ui as ui`로 쓴다. 게임마다 스킨과 코드를 고치기 쉽고, 외부 라이브러리의 구조([외부-라이브러리와-자원-경로.md](../../sofia-script/discussion/외부-라이브러리와-자원-경로.md): `lib/이름/main.sf`, `here()`)를 그대로 쓴다. 이 라이브러리가 그 구조를 처음 실제로 쓴 것이다(소리 두 개를 `here('click.wav')`로 가리킨다). 다른 길은 pixel에 내장하는 것이었다.
 
 **B. 눌렸음은 함수로 받는다.** `ui.Button('시작', func() px.goto(Game) end)`, `dialog.say(pages, onDone)`. 버튼마다 하위 클래스를 만드는 것은 무겁고, pixel도 `onHit`과 타이머에서 함수를 넘긴다. 다른 길은 상속하고 `onClick`을 고쳐 쓰는 것이었다.
 

@@ -5,7 +5,7 @@
                                                          no window: a CRC-32 of the last frame on stdout
 
 Steps: read config.sf in the project folder (HOST, WIDTH, HEIGHT, SCALE, TITLE, FPS, BACKGROUND; the
-reference interpreter runs it), compile the program for this host into the project's build/ (sofia-core/1-bytecode/run.py
+reference interpreter runs it), compile the program for this host into the project's build/ (sofia-script/1-bytecode/run.py
 --host-list), then run sofia-host/hosts/pixel/build/pixel.exe. print and errors come through as they happen.
 """
 
@@ -24,15 +24,15 @@ def _is_classic():
 
 
 def _find_core():
-    """The Sofia core: SOFIA_CORE_DIR (the IDE sets it), else the first folder above this one that holds the core
-    (<dir>/sofia-core or <dir> itself), so the host works wherever its folder lies."""
-    env = os.environ.get('SOFIA_CORE_DIR')
+    """The Sofia core: SOFIA_SCRIPT_DIR (the IDE sets it), else the first folder above this one that holds the core
+    (<dir>/sofia-script or <dir> itself), so the host works wherever its folder lies."""
+    env = os.environ.get('SOFIA_SCRIPT_DIR')
     if env:
         return os.path.normpath(env)
     d = HERE
     for _ in range(6):
         d = os.path.dirname(d)
-        for cand in (os.path.join(d, 'sofia-core'), d):
+        for cand in (os.path.join(d, 'sofia-script'), d):
             if os.path.isdir(os.path.join(cand, '0-AST-interpreter')):
                 return os.path.normpath(cand)
     return os.path.normpath(os.path.join(HERE, '..', '..', '..'))
