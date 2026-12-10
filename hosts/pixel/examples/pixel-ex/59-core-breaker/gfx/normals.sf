@@ -1,0 +1,132 @@
+-- gfx/normals.sf: 800x480 대형 건물용 절차적 노멀맵(벽돌·콘크리트·철골 H빔·스카이라인·파편)
+import pixel as px
+
+func makeBrickNormal(w, h, courseH, brickW)
+    let hm = {}
+    for y = 0, h - 1 do
+        let row = {}
+        let rIdx = math.floor(y / courseH)
+        let by = y % courseH
+        let off = if (rIdx % 2) == 0 then 0 else math.floor(brickW / 2)
+        for x = 0, w - 1 do
+            let bx = (x + off) % brickW
+            let v = 0.78
+            if by == 0 or bx == 0 then
+                v = 0.12
+            elseif by == 1 or bx == 1 then
+                v = 0.62
+            else
+                let grain = ((x * 29 + y * 53 + rIdx * 11) % 13) / 13
+                v = 0.74 + grain * 0.14
+            end
+            row:push(v)
+        end
+        hm:push(row)
+    end
+    return px.normalFromHeight(hm, 2.2)
+end
+
+func makeSlabNormal(w, h)
+    let hm = {}
+    for y = 0, h - 1 do
+        let row = {}
+        for x = 0, w - 1 do
+            let v = 0.8
+            if y == 0 or y == h - 1 or x == 0 or x == w - 1 then
+                v = 0.2
+            elseif y == 1 or y == h - 2 then
+                v = 0.68
+            elseif (x % 10) == 0 then
+                v = 0.54
+            end
+            row:push(v)
+        end
+        hm:push(row)
+    end
+    return px.normalFromHeight(hm, 2.1)
+end
+
+func makeSteelNormal(w, h)
+    let hm = {}
+    for y = 0, h - 1 do
+        let row = {}
+        for x = 0, w - 1 do
+            let v = 0.54
+            if x <= 2 or x >= w - 3 or y <= 1 or y >= h - 2 then
+                v = 0.92
+            elseif x == 3 or x == w - 4 then
+                v = 0.34
+            elseif ((x + y) % 5) == 0 then
+                v = 0.66
+            end
+            row:push(v)
+        end
+        hm:push(row)
+    end
+    return px.normalFromHeight(hm, 2.5)
+end
+
+func makeBackdropNormal()
+    -- 160x90 × 5 = 800x450: 야간/황혼 철거 구역 스카이라인 + 하단 콘크리트 옹벽 부조
+    let bw = 160
+    let bh = 90
+    let hm = {}
+    for y = 0, bh - 1 do
+        let row = {}
+        for x = 0, bw - 1 do
+            let v = 0.44
+            if y >= 62 then
+                let py = (y - 62) % 8
+                let pxm = (x + math.floor((y - 62) / 8) * 6) % 16
+                if py == 0 or pxm == 0 then
+                    v = 0.22
+                else
+                    let gr = ((x * 19 + y * 37) % 11) / 11
+                    v = 0.62 + gr * 0.1
+                end
+            else
+                let bIdx = math.floor(x / 10)
+                let ridge = 52 - ((bIdx * 17 + 7) % 24)
+                if y >= ridge then
+                    let winX = (x % 10)
+                    let winY = ((y - ridge) % 5)
+                    if winX >= 2 and winX <= 7 and (winX % 2) == 0 and winY == 2 then
+                        v = 0.36
+                    else
+                        v = 0.56
+                    end
+                end
+            end
+            row:push(v)
+        end
+        hm:push(row)
+    end
+    return px.normalFromHeight(hm, 1.45)
+end
+
+func makeBevelNM(pts, depth, strength)
+    let tmp = px.Shape(pts, '#ffffff')
+    let nm = px.normalFromBevel(tmp, depth, strength)
+    tmp.remove()
+    return nm
+end
+
+-- 대형 건물 스케일에 맞춘 불규칙 볼록 파편 다각형 (중심 0,0 정렬, CCW)
+let PTS_RUBBLE_A  = {{-5.0, -3.5}, {4.5, -4.0}, {5.5, 2.0}, {1.5, 5.0}, {-4.5, 3.5}}
+let PTS_RUBBLE_B  = {{-4.5, -4.0}, {5.0, -2.0}, {3.5, 4.5}, {-3.5, 3.5}}
+let PTS_SHARD     = {{-3.5, -2.0}, {4.5, -1.2}, {2.0, 3.2}, {-3.0, 2.2}}
+let PTS_BEAM_HALF = {{-11.0, -3.6}, {10.5, -3.6}, {11.5, 3.6}, {-9.5, 3.6}}
+
+let NM_BACK     = makeBackdropNormal()
+-- 벽돌 노멀맵은 실제 블록 크기와 1:1로 맞춘다(늘이면 벽돌이 굵어져 디테일이 뭉개진다)
+let NM_PIER     = makeBrickNormal(18, 16, 4, 6)      -- 뼈대 기둥 18x16: 벽돌 3장 폭
+let NM_PIER_LG  = makeBrickNormal(20, 18, 4, 9)
+let NM_STEEL    = makeSteelNormal(18, 18)
+let NM_SPANDREL = makeBrickNormal(36, 9, 3, 7)       -- 스팬드럴 보·앞면 허리벽 36x9: 3px 줄눈 간격
+let NM_SLAB_L   = makeSlabNormal(54, 8)
+let NM_SLAB_C   = makeSlabNormal(48, 8)
+let NM_COPING   = makeSlabNormal(38, 8)
+let NM_GROUND   = makeSlabNormal(160, 10)
+let NM_RUBBLE_A = makeBevelNM(PTS_RUBBLE_A, 2.6, 2.4)
+let NM_RUBBLE_B = makeBevelNM(PTS_RUBBLE_B, 2.4, 2.2)
+let NM_BEAM_H   = makeBevelNM(PTS_BEAM_HALF, 2.6, 2.3)

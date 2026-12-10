@@ -1,0 +1,2146 @@
+-- 도트 편집기: px.DotMap으로 쓸 점 그림과 px.Sprite로 쓸 프레임 그림(스프라이트)을 그리고, 저장하고,
+-- 게임에서 쓰는 꼴로 내보낸다
+--   그리기: 연필, 지우개, 채우기, 스포이드, 직선, 사각형, 원(Shift: 45도·정사각형·정원), 대칭, 되돌리기
+--   그림 전체: 좌우·상하 반전, 90도 돌리기, 1점 밀기, 크기 바꾸기, 다 지우기(이 프레임이나 모든 프레임에)
+--   프레임: 아래 띠. 더하기, 복사, 지우기, 옮기기, 어니언 스킨(앞·뒤 프레임을 흐리게)
+--   애니메이션: 오른쪽 목록. 이름, 프레임 차례, 시간, 되풀이. 미리보기 칸에서 재생한다(px.Sprite와 같은 셈)
+--   파일: works/이름.json(편집기가 다시 여는 원본), exports/이름.sf(px.DotMap이나 px.Sprite를 만드는 모듈)와
+--   exports/이름.png(프레임이 여럿이면 시트)
+--   Esc와 창 닫기는 pixel이 언제나 곧바로 끝낸다(저장할지 물을 수 없다). 그래서 획을 끝낼 때마다
+--   works/_autosave.json에 적어 두고, 다음에 켜면 그 그림에서 잇는다.
+--   쓰는 법과 설계: 이 폴더의 README.md
+import pixel as px
+import file
+import json
+import lib.ui as ui
+import picture (Picture, blank, fromData, toData, MAX_SIZE, MAX_FRAMES, MAX_ANIMS, MAX_TIME, copyAnims)
+import paint
+import export
+
+-- 화면 배치 ------------------------------------------------------------------------------------
+const SW = px.width()
+const SH = px.height()
+const TOP = 36                          -- 위 띠(파일, 되돌리기, 보기)
+const BOTTOM = 26                       -- 아래 상태 줄
+const LEFT = 96                         -- 왼쪽 도구 띠
+const RIGHT = 224                       -- 오른쪽 미리보기, 애니메이션, 색 띠
+const STRIP = 88                        -- 그리는 창 아래의 프레임 띠
+const VX = LEFT                         -- 그리는 창: 왼쪽 위와 크기
+const VY = TOP
+const VW = SW - LEFT - RIGHT
+const VH = SH - TOP - BOTTOM - STRIP
+const SY = VY + VH                      -- 프레임 띠의 위
+const RX = SW - RIGHT + 8               -- 오른쪽 띠의 안쪽 왼쪽
+const PREV_W = 208                      -- 미리보기 칸
+const PREV_H = 140
+const ANIM_H = 126                      -- 애니메이션 칸(미리보기 아래)의 높이
+const AY = TOP + PREV_H + 40            -- 애니메이션 칸의 머리 줄
+const ANIM_ROWS = 3                     -- 목록에 한 번에 보이는 줄
+const CELL = 52                         -- 프레임 띠의 칸 간격과 작은 그림의 크기(THUMB)
+const THUMB = 40
+const BAR = '#171b2b'
+const BAR_DEEP = '#111422'
+const LINE = '#2a3250'
+const SEC = '#869bd0'
+const DIM = '#8992b0'
+
+func styleExport(b) return b.setColors('#1b4a46', '#389088') end
+func stylePlay(b) return b.setColors('#1e4f3b', '#3da676', '#7a441a', '#f5a642') end
+func stylePrimary(b) return b.setColors('#264578', '#5282cc') end
+func styleToggle(b) return b.setColors('#252b42', '#3d476b', '#1d445c', '#5eb8d9') end
+func styleDanger(b) return b.setColors('#4a2230', '#8f4258') end
+
+-- 정해진 값 ------------------------------------------------------------------------------------
+const AUTOSAVE = 'works/_autosave.json'
+const OPEN_REQUEST = 'works/_open.json'   -- Sofia IDE가 열라고 둔 그림(파일 창에서 PNG를 두 번 누름)
+const ZOOMS = {1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48}
+const CHECK1 = '#2b2f40'                -- 투명한 점을 보이는 바둑판
+const CHECK2 = '#363b50'
+const MARK = '#ff5ad1'                  -- 투명하게 그리는 도형의 미리 보기, 대칭 선
+const PREVIEW_BACKS = {'#0d0f18', '#808597', '#f2f2f2'}
+const ONION_NAMES = {'끔', '앞', '앞뒤'}
+const ONION_ALPHA = 0.32                -- 어니언 스킨: 앞 프레임의 진하기(뒤 프레임은 그 반)
+const FRAME_TIME = 0.1                  -- 애니메이션이 없을 때 재생하는 모든 프레임의 프레임당 시간(초)
+const ANIM_PRESETS = {'idle', 'walk', 'run', 'jump', 'attack', 'hit'}
+const TOOL_IDS = {'pencil', 'eraser', 'fill', 'picker', 'line', 'rect', 'ellipse'}
+const TOOL_NAMES = {'연필', '지우개', '채우기', '스포이드', '직선', '사각형', '원'}
+const TOOL_KEYS = {'b', 'e', 'f', 'i', 'l', 'r', 'o'}
+const MIRROR_NAMES = {'끔', '좌우', '상하', '넷'}
+-- 기본색 64개, 16색씩 네 줄: 회색 8과 흙색 8, 그리고 같은 16색상(빨강에서 돌아 분홍까지)의 밝은 색, 선명한 색,
+-- 어두운 색. 색상은 OKLCH에서 22.5도씩 나누어 이 편집기를 위해 만들었다(README).
+const PALETTE = {
+    '#000000', '#1d1b2a', '#3d3a4f', '#646178', '#8f8ca3', '#bdbace', '#e6e4ef', '#ffffff',
+    '#321b13', '#573222', '#7f4d30', '#a36b44', '#c38f65', '#dcb18d', '#ecceb3', '#f9e8d6',
+    '#f6b6b0', '#fdc5a9', '#fed5a8', '#f3e1a8', '#dfe8af', '#caeebd', '#b6f1d0', '#a9f2e5',
+    '#a5f0f9', '#aae5ff', '#a8d1fc', '#b1c0f4', '#c5b9ee', '#ddbae9', '#f0bbdd', '#f5b6c5',
+    '#e1514e', '#f6792c', '#f9a735', '#e9c024', '#c1d11d', '#87de63', '#24e69b', '#1de2cc',
+    '#2fdced', '#39c4f7', '#2a96f4', '#596ce3', '#855dd7', '#b460cf', '#da62b7', '#df5283',
+    '#6b1416', '#712e00', '#714600', '#685300', '#545b00', '#316418', '#006641', '#006459',
+    '#00616a', '#005671', '#003f71', '#20286e', '#391f68', '#521f61', '#661f53', '#691535',
+}
+const PAL_COLS = 16                     -- 팔레트의 한 줄
+const SHADES = 16                       -- 고른 기본색의 밝기 칸 수
+const SHADE_TOP = 0.94                  -- 가장 밝은 칸과 가장 어두운 칸의 밝기(HSL의 L, 0~1)
+const SHADE_BOTTOM = 0.08
+-- 이름으로 쓸 수 없는 것: Sofia의 예약어와 표준·호스트 모듈(내보낸 .sf를 import하므로), Windows의 장치 이름
+const RESERVED = {
+    'and', 'break', 'class', 'const', 'continue', 'do', 'else', 'elseif', 'end', 'false', 'for', 'func', 'if',
+    'import', 'in', 'let', 'nil', 'not', 'or', 'return', 'self', 'super', 'then', 'true', 'while',
+    'json', 'os', 'bit', 'file', 'str', 'list', 'dict', 'math', 'pixel', 'lib', 'main', 'config', 'global', 'here',
+    'con', 'prn', 'aux', 'nul',
+}
+
+-- 상태 -----------------------------------------------------------------------------------------
+let pic = nil                           -- 편집하는 그림(Picture)
+let tool = 'pencil'
+let filled = false                      -- 사각형과 원의 안을 채우는가
+let mirrorMode = 0                      -- 0 끔, 1 좌우, 2 상하, 3 넷
+let showGrid = true
+let colorL = '#e9c024'                  -- 왼쪽 버튼(손가락)으로 칠하는 색(팔레트의 노랑)
+let colorR = nil                        -- 오른쪽 버튼으로 칠하는 색. nil은 투명(지우기)
+let recent = {}                         -- 최근에 칠한 색, 앞이 최근
+let zoom = 16
+let panX, panY = 0, 0                   -- 그림의 왼쪽 위가 그리는 창 안에서 오는 자리
+let stroke = nil                        -- 지금 누르고 있는 일(Stroke)
+let modal = nil                         -- 열린 창(Modal). 열린 동안 그리기와 단축키가 멈춘다
+let hoverCell = nil                     -- 마우스 아래의 칸 {x, y}, 그림 밖이면 nil
+let wheelSum = 0                        -- 터치패드의 소수 휠을 모은다
+let previewBack = 0
+let toastText = ''
+let toastUntil = -1
+let autosaved = -1                      -- 자동 저장한 때의 pic.changes
+let shownW, shownH = 0, 0               -- 판을 만든 때의 그림 크기
+let nameKeys = {}                       -- 이름 창에서 받는 키: a~z, 0~9
+let worksList = nil                     -- 열기 창의 목록 그룹과 그 끝
+let worksMin = 0
+let onion = 0                           -- 어니언 스킨: 0 끔, 1 앞 프레임, 2 앞뒤 프레임
+let allFrames = false                   -- 그림 전체를 바꾸는 단추가 모든 프레임에 하는가
+let animSel = 0                         -- 목록에서 고른 애니메이션
+let animTop = 0                         -- 목록의 맨 위 줄
+let playing = false                     -- 미리보기 칸에서 재생하는 중인가
+let playTicks = 0                       -- 재생을 시작한 뒤의 프레임 수
+let playSeq = nil                       -- 재생하는 것: {name, frames, time, loops}
+let previewFrame = 0                    -- 미리보기 칸이 보이는 프레임
+let frameDt = 1 / 60                    -- 한 프레임의 시간(update의 dt. 애니메이션 창의 미리보기가 쓴다)
+let stripX = 0                          -- 프레임 띠를 민 양(점)
+
+-- 화면의 객체
+let view = nil                          -- 그리는 창(클립한 그룹)
+let board = nil                         -- 그리는 창 안에서 옮기는 판: 아래 일곱
+let checker = nil
+let canvas = nil                        -- 그림
+let overlay = nil                       -- 직선·사각형·원을 끄는 동안의 모습
+let onionPrev = nil                     -- 어니언 스킨: 앞 프레임과 뒤 프레임(그림 아래에 흐리게)
+let onionNext = nil
+let gridG = nil
+let guideG = nil
+let frameRect = nil
+let hover = nil
+let prevBox = nil                       -- 미리보기
+let prevBg = nil
+let prev1 = nil
+let prev2 = nil
+let prevCaption = nil
+let toolButtons = {}
+let filledButton = nil
+let mirrorButton = nil
+let gridButton = nil
+let undoButton = nil
+let redoButton = nil
+let titleText = nil
+let titleRoom = 0                       -- 위 띠의 단추들 오른쪽에서 그림 이름과 크기가 쓸 너비
+let statusText = nil
+let hintText = nil
+let swatchL = nil
+let swatchR = nil
+let hexText = nil
+let sliders = {}
+let sliderTexts = {}
+let swatches = {}                       -- 오른쪽 버튼으로도 누르는 색 칸 모두
+let recentSwatches = {}
+let shadeSwatches = {}                  -- 고른 기본색의 밝기 칸: 밝은 것부터
+let shadeText = nil
+let shadeMark = nil                     -- 왼쪽 색인 밝기 칸의 흰 테두리
+let stripRow = nil                      -- 프레임 띠의 칸들(민다)
+let frameCells = {}                     -- 프레임마다 칸(FrameCell)
+let frameText = nil
+let onionButton = nil
+let allButton = nil
+let frameButtons = {}                   -- 프레임 띠의 단추: 지우기, 앞으로, 뒤로
+let animRows = nil                      -- 애니메이션 목록의 줄들
+let animNote = nil
+let animHead = nil
+let playButton = nil
+let animButtons = {}                    -- 고치기, 지우기
+
+-- 클래스 ---------------------------------------------------------------------------------------
+-- 누르고 있는 일 하나: 그리기, 채우기, 색 집기, 도형, 판 옮기기
+class Stroke
+    let kind = ''                       -- 'pencil', 'eraser', 'fill', 'picker', 'line', 'rect', 'ellipse', 'pan'
+    let src = ''                        -- 'touch'(왼쪽 버튼·손가락), 'right', 'middle'
+    let id = 0                          -- 누름의 번호(마우스 왼쪽 버튼 0, 손가락 1부터)
+    let color = nil
+    let x0, y0 = 0, 0                   -- 시작한 칸(판 옮기기는 화면의 자리)
+    let x, y = 0, 0                     -- 마지막 칸
+    let panX0, panY0 = 0, 0
+    let shown = ''                      -- 도형의 미리 보기를 그린 때의 끝점과 Shift
+end
+
+-- 열린 창 하나
+class Modal
+    let shade = nil
+    let win = nil
+    let onKey = nil                     -- func(): 프레임마다(이름 쓰기)
+    let onWheel = nil                   -- func(n): 휠
+end
+
+-- 그리는 창의 바탕. 왼쪽 버튼과 손가락의 누름을 받는다.
+-- 오른쪽·가운데 버튼과 휠은 객체를 누르지 않으므로(규격 4.2) update에서 읽는다.
+class Pad(px.Rect)
+    func onTouch(e)
+        touched(e)
+    end
+end
+
+-- 색 칸. 왼쪽 버튼(손가락)으로 누르면 왼쪽 색, 오른쪽 버튼으로 누르면 오른쪽 색이 된다(update).
+-- 팔레트의 칸(기본색)을 누르면 그 색의 밝기 칸도 채운다.
+class Swatch(px.Group)
+    let color = nil
+    let active = true                   -- 최근 색의 빈 칸은 누르지 않는다
+    let base = false                    -- 팔레트의 칸인가
+    let _box = nil
+
+    func init(w, h, color)
+        super.init()
+        let back = px.DotMap({{CHECK1, CHECK2}, {CHECK2, CHECK1}}).setAnchor(0, 0).setScaleX(w / 2).setScaleY(h / 2)
+        let box = px.Rect(w, h, color).setAnchor(0, 0)
+        let line = px.Rect(w, h, nil).setLineColor('#0b0e1a').setAnchor(0, 0)
+        self.add(back, box, line)
+        self._box = box
+        self.color = color
+    end
+
+    func setColor(c)
+        self.color = c
+        self._box.setColor(c)
+        return self
+    end
+
+    func holds(x, y) return self.active and self._box.hitsPoint(x, y) end
+
+    func onTap(e)
+        if not self.active then return end
+        setColorL(self.color)
+        if self.base then showShades(self.color) end
+    end
+end
+
+-- RGB 막대 하나(0~255). 누르고 끌면 값이 바뀐다.
+class Slider(px.Group)
+    let value = 0
+    let onChange = nil                  -- func(v)
+    let _w = 0
+    let _fill = nil
+    let _knob = nil
+
+    func init(w, tint, onChange)
+        super.init()
+        self._w = w
+        self.onChange = onChange
+        let back = px.Rect(w, 10, '#0e111d').setLineColor('#394366').setAnchor(0, 0)
+        let fill = px.Rect(0, 8, tint).setAnchor(0, 0)
+        let knob = px.RoundRect(5, 14, '#f4f6ff').setLineColor('#171b2b').setCornerRadius(1).setAnchor(0.5, 0)
+        self.add(back, fill, knob)
+        fill.setXY(1, 1)
+        knob.setY(-2)
+        self._fill = fill
+        self._knob = knob
+    end
+
+    func setValue(v)
+        self.value = v
+        let x = math.round(v / 255 * (self._w - 2))
+        self._fill.setWidth(x)
+        self._knob.setX(1 + x)
+        return self
+    end
+
+    func onTouch(e)
+        if e.phase ~= 'begin' and e.phase ~= 'move' then return end
+        let p = self.globalToLocal(e.x, e.y)
+        let v = math.clamp(math.round((p.x - 1) / (self._w - 2) * 255), 0, 255)
+        if v == self.value then return end
+        self.setValue(v)
+        self.onChange(v)
+    end
+end
+
+-- 미리보기 칸: 누르면 바탕색을 바꾼다(어두운 화면, 회색, 밝은 화면에서 어떻게 보이는지).
+class PreviewBox(px.Group)
+    func onTap(e)
+        previewBack = (previewBack + 1) % len(PREVIEW_BACKS)
+        prevBg.setColor(PREVIEW_BACKS[previewBack])
+    end
+end
+
+-- 열기 창의 한 줄. 끌면 목록이 움직이고, 거의 움직이지 않고 떼면 그 그림을 연다.
+class WorkRow(px.Group)
+    let name = ''
+    let _moved = 0
+
+    func onTouch(e)
+        if e.phase == 'begin' then
+            self._moved = 0
+        elseif e.phase == 'move' then
+            self._moved += math.abs(e.dx) + math.abs(e.dy)
+            scrollWorks(e.dy)
+        elseif e.phase == 'end' and e.inside and self._moved < 6 then
+            chooseWork(self.name)
+        end
+    end
+end
+
+-- 프레임 띠의 칸 하나: 누르면 그 프레임으로 간다. 끌면 띠가 밀린다.
+class FrameCell(px.Group)
+    let k = 0
+    let thumb = nil                     -- 작은 그림(DotMap)
+    let ring = nil                      -- 지금 프레임의 테두리
+    let numText = nil                   -- 프레임 번호 글자
+    let _moved = 0
+
+    func onTouch(e)
+        if e.phase == 'begin' then
+            self._moved = 0
+        elseif e.phase == 'move' then
+            self._moved += math.abs(e.dx) + math.abs(e.dy)
+            scrollStrip(e.dx)
+        elseif e.phase == 'end' and e.inside and self._moved < 6 and stroke == nil then
+            stopPlaying()
+            pic.select(self.k)
+        end
+    end
+end
+
+-- 애니메이션 목록의 줄 하나: 누르면 고른다. 고른 줄을 다시 누르면 고치는 창을 연다.
+class AnimRow(px.Group)
+    let i = 0
+
+    func onTap(e)
+        if self.i == animSel then
+            editAnim(self.i)
+        else
+            animSel = self.i
+            stopPlaying()
+            refreshAnims()
+        end
+    end
+end
+
+-- 애니메이션 창의 프레임 칸: 누르면 차례의 끝에 그 프레임을 더한다.
+class PickCell(px.Group)
+    let k = 0
+    let onPick = nil
+
+    func onTap(e) self.onPick(self.k) end
+end
+
+-- 그림과 판 ------------------------------------------------------------------------------------
+-- 판을 새로 만든다(그림의 크기가 바뀔 때): 바둑판, 그림, 미리 그리기, 격자, 대칭 선, 테두리, 커서
+func rebuildBoard()
+    board.clear()
+    let rows = {}
+    for y = 0, pic.h - 1 do
+        let row = {}
+        for x = 0, pic.w - 1 do row:push(if (x + y) % 2 == 0 then CHECK1 else CHECK2) end
+        rows:push(row)
+    end
+    checker = px.DotMap(rows).setAnchor(0, 0)
+    onionNext = px.DotMap(pic.w, pic.h).setAnchor(0, 0).setAlpha(ONION_ALPHA / 2)
+    onionPrev = px.DotMap(pic.w, pic.h).setAnchor(0, 0).setAlpha(ONION_ALPHA)
+    canvas = px.DotMap(pic.w, pic.h).setAnchor(0, 0)
+    overlay = px.DotMap(pic.w, pic.h).setAnchor(0, 0)
+    gridG = px.Group()
+    guideG = px.Group()
+    frameRect = px.Rect(1, 1, nil).setLineColor('#5b6280').setAnchor(0, 0)
+    hover = px.Rect(1, 1, nil).setLineColor('#ffffff').setAnchor(0, 0)
+    board.add(checker, onionNext, onionPrev, canvas, overlay, gridG, guideG, frameRect, hover)
+    hover.hide()
+    shownW = pic.w
+    shownH = pic.h
+end
+
+-- 오른쪽 위의 미리보기: 1배와, 들어가면 2~4배
+func rebuildPreview()
+    if prev1 ~= nil then prev1.remove() end
+    if prev2 ~= nil then prev2.remove() end
+    prev2 = nil
+    let w, h = pic.w, pic.h
+    let n = 0
+    for k = 2, 4 do
+        if w + 8 + k * w <= PREV_W - 8 and k * h <= PREV_H - 8 then n = k end
+    end
+    prev1 = px.DotMap(w, h).setAnchor(0, 0)
+    prevBox.add(prev1)
+    if n > 0 then
+        prev2 = px.DotMap(w, h).setAnchor(0, 0).setScale(n)
+        prevBox.add(prev2)
+        let x0 = (PREV_W - (w + 8 + n * w)) // 2
+        prev1.setXY(x0, (PREV_H - h) // 2)
+        prev2.setXY(x0 + w + 8, (PREV_H - n * h) // 2)
+        prevCaption.setText('미리보기 1배와 {n}배 (누르면 바탕)')
+    else
+        prev1.setXY((PREV_W - w) // 2, (PREV_H - h) // 2)
+        prevCaption.setText('미리보기 1배 (누르면 바탕)')
+    end
+end
+
+-- 점 리스트 p를 DotMap m에 찍는다(m은 먼저 비운다).
+func paintMap(m, p)
+    m.clear()
+    let w = pic.w
+    for i, c in p do
+        if c ~= nil then m.point(i % w, i // w, c) end
+    end
+end
+
+func drawCanvas() paintMap(canvas, pic.pix) end
+
+-- 어니언 스킨: 앞 프레임(과 뒤 프레임)을 그림 아래에 흐리게. 처음과 끝 프레임은 감아 돌지 않는다.
+func drawOnion()
+    onionPrev.clear()
+    onionNext.clear()
+    if onion >= 1 and pic.cur > 0 then paintMap(onionPrev, pic.frames[pic.cur - 1]) end
+    if onion >= 2 and pic.cur < pic.count() - 1 then paintMap(onionNext, pic.frames[pic.cur + 1]) end
+end
+
+-- 미리보기 칸에 프레임 k를
+func drawPreview(k)
+    previewFrame = k
+    paintMap(prev1, pic.frames[k])
+    if prev2 ~= nil then paintMap(prev2, pic.frames[k]) end
+end
+
+-- 그림의 점을 모두 다시 찍는다.
+func drawAll()
+    drawCanvas()
+    drawOnion()
+    drawPreview(if playing then previewFrame else pic.cur)
+    rebuildStrip()
+end
+
+-- Picture가 부른다: 지금 프레임의 점 하나가 바뀌었다.
+func dotChanged(x, y, c)
+    canvas.point(x, y, c)
+    frameCells[pic.cur].thumb.point(x, y, c)
+    if previewFrame == pic.cur then
+        prev1.point(x, y, c)
+        if prev2 ~= nil then prev2.point(x, y, c) end
+    end
+end
+
+-- Picture가 부른다: 지금 프레임이 바뀌었다.
+func frameSelected()
+    drawCanvas()
+    drawOnion()
+    if not playing then drawPreview(pic.cur) end
+    markStrip()
+    showCurrentCell()
+end
+
+-- Picture가 부른다: 프레임 k의 점이 모두 바뀌었다(지금 프레임이다).
+func frameRedrawn(k)
+    paintMap(frameCells[k].thumb, pic.frames[k])
+    if k == pic.cur then drawCanvas() end
+    if previewFrame == k then drawPreview(k) end
+end
+
+-- Picture가 부른다: 크기나 프레임 목록이나 모든 점이 바뀌었다. 크기가 바뀌었으면 판을 새로 만들고 창에 맞춘다.
+func reshaped()
+    if playing and (playSeq == nil or not seqValid(playSeq)) then playing = false end
+    if pic.w ~= shownW or pic.h ~= shownH then
+        rebuildBoard()
+        rebuildPreview()
+        drawAll()
+        fit()
+    else
+        drawAll()
+    end
+    showCurrentCell()
+end
+
+-- 확대와 옮기기 ----------------------------------------------------------------------------------
+func applyZoom()
+    for m in {checker, onionNext, onionPrev, canvas, overlay} do m.setScale(zoom) end
+    frameRect.setWidth(pic.w * zoom + 2).setHeight(pic.h * zoom + 2).setXY(-1, -1)
+    hover.setWidth(zoom).setHeight(zoom)
+    rebuildGrid()
+    rebuildGuides()
+    placeBoard()
+end
+
+-- 판이 창 밖으로 다 나가지 않게 잡고 옮긴다.
+func placeBoard()
+    panX = math.clamp(panX, 48 - pic.w * zoom, VW - 48)
+    panY = math.clamp(panY, 48 - pic.h * zoom, VH - 48)
+    board.setXY(panX, panY)
+end
+
+-- 그림이 창에 들어가는 가장 큰 배율로, 가운데에
+func fit()
+    let z = ZOOMS[0]
+    for v in ZOOMS do
+        if v * pic.w <= VW - 32 and v * pic.h <= VH - 32 then z = v end
+    end
+    zoom = z
+    panX = (VW - pic.w * z) // 2
+    panY = (VH - pic.h * z) // 2
+    applyZoom()
+end
+
+-- 화면의 점 (sx, sy)를 그 자리에 둔 채 배율을 바꾼다.
+func zoomTo(z, sx, sy)
+    if z == zoom then return end
+    let lx = (sx - VX - panX) / zoom
+    let ly = (sy - VY - panY) / zoom
+    zoom = z
+    panX = math.round(sx - VX - lx * z)
+    panY = math.round(sy - VY - ly * z)
+    applyZoom()
+end
+
+func zoomStep(dir, sx, sy)
+    let i = ZOOMS:indexOf(zoom)
+    zoomTo(ZOOMS[math.clamp(i + dir, 0, len(ZOOMS) - 1)], sx, sy)
+end
+
+-- 격자: 4배부터. 8칸마다 진하게(타일의 경계)
+func rebuildGrid()
+    gridG.clear()
+    if not showGrid or zoom < 4 then return end
+    for x = 1, pic.w - 1 do
+        let r = px.Rect(1, pic.h * zoom, '#ffffff').setAnchor(0, 0).setAlpha(if x % 8 == 0 then 0.32 else 0.12)
+        gridG.add(r)
+        r.setXY(x * zoom, 0)
+    end
+    for y = 1, pic.h - 1 do
+        let r = px.Rect(pic.w * zoom, 1, '#ffffff').setAnchor(0, 0).setAlpha(if y % 8 == 0 then 0.32 else 0.12)
+        gridG.add(r)
+        r.setXY(0, y * zoom)
+    end
+end
+
+-- 대칭의 축
+func rebuildGuides()
+    guideG.clear()
+    if mirrorMode == 1 or mirrorMode == 3 then
+        let r = px.Rect(1, pic.h * zoom + 16, MARK).setAnchor(0.5, 0).setAlpha(0.8)
+        guideG.add(r)
+        r.setXY(pic.w * zoom / 2, -8)
+    end
+    if mirrorMode == 2 or mirrorMode == 3 then
+        let r = px.Rect(pic.w * zoom + 16, 1, MARK).setAnchor(0, 0.5).setAlpha(0.8)
+        guideG.add(r)
+        r.setXY(-8, pic.h * zoom / 2)
+    end
+end
+
+func panBy(dx, dy)
+    panX += dx
+    panY += dy
+    placeBoard()
+end
+
+-- 누르기와 그리기 ------------------------------------------------------------------------------
+func overView(x, y) return x >= VX and y >= VY and x < VX + VW and y < VY + VH end
+
+-- 화면의 점이 그림의 어느 칸인가(그림 밖이어도 칸 번호를 준다)
+func cellAt(sx, sy)
+    let p = canvas.globalToLocal(sx, sy)
+    return {math.floor(p.x), math.floor(p.y)}
+end
+
+func isShape(kind) return kind == 'line' or kind == 'rect' or kind == 'ellipse' end
+
+-- 칠하기: 대칭을 따라 점들을 바꾼다(begin과 commit 사이에서).
+func plot(pts, color)
+    for p in paint.mirror(pts, pic.w, pic.h, mirrorMode) do pic.set(p[0], p[1], color) end
+end
+
+-- 도형의 점들. Shift면 선은 가로·세로·45도, 사각형과 원은 정사각형 상자
+func shapePoints(s)
+    let ex = math.clamp(s.x, -pic.w, 2 * pic.w)          -- 판 밖으로 멀리 끌어도 점이 너무 많아지지 않게
+    let ey = math.clamp(s.y, -pic.h, 2 * pic.h)
+    if px.keyDown('shift') then
+        let e = if s.kind == 'line' then paint.straight(s.x0, s.y0, ex, ey) else paint.square(s.x0, s.y0, ex, ey)
+        ex = e[0]
+        ey = e[1]
+    end
+    if s.kind == 'line' then return paint.line(s.x0, s.y0, ex, ey) end
+    if s.kind == 'rect' then return paint.rect(s.x0, s.y0, ex, ey, filled) end
+    return paint.ellipse(s.x0, s.y0, ex, ey, filled)
+end
+
+-- 도형을 끄는 동안의 모습(바뀐 것이 있을 때만 다시 그린다)
+func preview(s)
+    let key = '{s.x},{s.y},{px.keyDown("shift")},{filled},{mirrorMode}'
+    if key == s.shown then return end
+    s.shown = key
+    overlay.clear()
+    overlay.setAlpha(if s.color == nil then 0.6 else 1)
+    let c = s.color or MARK
+    for p in paint.mirror(shapePoints(s), pic.w, pic.h, mirrorMode) do overlay.point(p[0], p[1], c) end
+end
+
+func pickAt(s)
+    if not pic.inside(s.x, s.y) then return end
+    let c = pic.get(s.x, s.y)
+    if s.src == 'right' then setColorR(c) else setColorL(c) end
+end
+
+-- 누르기 시작. src: 'touch'(왼쪽 버튼·손가락, 번호 id), 'right', 'middle'. (sx, sy)는 화면의 자리
+func startStroke(src, id, sx, sy)
+    let s = Stroke()
+    s.src = src
+    s.id = id
+    stroke = s
+    if src == 'middle' or px.keyDown('space') then
+        s.kind = 'pan'
+        s.x0 = sx
+        s.y0 = sy
+        s.panX0 = panX
+        s.panY0 = panY
+        return
+    end
+    let c = cellAt(sx, sy)
+    s.x0 = c[0]
+    s.y0 = c[1]
+    s.x = c[0]
+    s.y = c[1]
+    s.kind = if px.keyDown('alt') then 'picker' else tool
+    s.color = if src == 'right' then colorR else colorL
+    if s.kind == 'eraser' then s.color = nil end
+    if s.kind == 'pencil' or s.kind == 'eraser' then
+        pic.begin()
+        plot({{s.x, s.y}}, s.color)
+    elseif s.kind == 'fill' then
+        pic.begin()
+        for seed in paint.mirror({{s.x, s.y}}, pic.w, pic.h, mirrorMode) do
+            for p in paint.area(pic, seed[0], seed[1]) do pic.set(p[0], p[1], s.color) end
+        end
+        endStroke(false)
+    elseif s.kind == 'picker' then
+        pickAt(s)
+    else
+        preview(s)
+    end
+end
+
+func moveStroke(sx, sy)
+    let s = stroke
+    if s.kind == 'pan' then
+        panX = s.panX0 + sx - s.x0
+        panY = s.panY0 + sy - s.y0
+        placeBoard()
+        return
+    end
+    let c = cellAt(sx, sy)
+    if c[0] == s.x and c[1] == s.y then return end
+    if s.kind == 'pencil' or s.kind == 'eraser' then
+        plot(paint.line(s.x, s.y, c[0], c[1]), s.color)   -- 빨리 끌어도 끊기지 않게 앞 칸부터 선으로
+    end
+    s.x = c[0]
+    s.y = c[1]
+    if s.kind == 'picker' then pickAt(s) end
+    if isShape(s.kind) then preview(s) end
+end
+
+-- 누르기 끝. cancel이면 도형은 그리지 않는다(그리던 획은 남긴다).
+func endStroke(cancel)
+    let s = stroke
+    stroke = nil
+    if s == nil then return end
+    let changed = 0
+    if s.kind == 'pencil' or s.kind == 'eraser' or s.kind == 'fill' then
+        changed = pic.commit()
+    elseif isShape(s.kind) then
+        overlay.clear()
+        if cancel then return end
+        pic.begin()
+        plot(shapePoints(s), s.color)
+        changed = pic.commit()
+    end
+    if changed > 0 and s.color ~= nil then addRecent(s.color) end
+end
+
+-- Pad가 부른다(왼쪽 버튼과 손가락)
+func touched(e)
+    if e.phase == 'begin' then
+        if stroke == nil and modal == nil then startStroke('touch', e.id, e.x, e.y) end
+        return
+    end
+    if stroke == nil or stroke.src ~= 'touch' or stroke.id ~= e.id then return end
+    if e.phase == 'move' then
+        moveStroke(e.x, e.y)
+    else
+        endStroke(e.phase == 'cancel')
+    end
+end
+
+-- 오른쪽 버튼(오른쪽 색으로 그리기, 색 칸에서는 오른쪽 색 고르기)과 가운데 버튼(판 옮기기)
+func pollButtons(mx, my)
+    if stroke == nil and modal == nil then
+        if px.mousePressed('right') then
+            for s in swatches do
+                if s.holds(mx, my) then
+                    setColorR(s.color)
+                    if s.base then showShades(s.color) end
+                    return
+                end
+            end
+            if overView(mx, my) then startStroke('right', 0, mx, my) end
+        elseif px.mousePressed('middle') and overView(mx, my) then
+            startStroke('middle', 0, mx, my)
+        end
+    end
+    if stroke ~= nil and stroke.src ~= 'touch' then
+        moveStroke(mx, my)
+        if not px.mouseDown(stroke.src) then endStroke(false) end
+    end
+end
+
+func pollWheel(mx, my)
+    wheelSum += px.mouseWheel()
+    let steps = if wheelSum >= 1 then math.floor(wheelSum) elseif wheelSum <= -1 then math.ceil(wheelSum) else 0
+    if steps == 0 then return end
+    wheelSum -= steps
+    if modal ~= nil then
+        if modal.onWheel ~= nil then modal.onWheel(steps) end
+    elseif overStrip(mx, my) then
+        scrollStrip(steps * CELL)
+    elseif overAnims(mx, my) then
+        scrollAnims(steps)
+    elseif overView(mx, my) and (stroke == nil or stroke.kind ~= 'pan') then
+        zoomStep(if steps > 0 then 1 else -1, mx, my)
+    end
+end
+
+func updateHover(mx, my)
+    hoverCell = nil
+    if modal == nil and overView(mx, my) and (stroke == nil or stroke.kind ~= 'pan') then
+        let c = cellAt(mx, my)
+        if pic.inside(c[0], c[1]) then hoverCell = c end
+    end
+    if hoverCell == nil then
+        hover.hide()
+    else
+        hover.show().setXY(hoverCell[0] * zoom, hoverCell[1] * zoom)
+    end
+end
+
+-- 프레임 띠 -------------------------------------------------------------------------------------
+-- 칸들을 새로 만든다(프레임 목록이나 크기가 바뀔 때).
+func rebuildStrip()
+    stripRow.clear()
+    frameCells = {}
+    let sc = THUMB / math.max(pic.w, pic.h)
+    if sc >= 1 then sc = math.floor(sc) end
+    for k = 0, pic.count() - 1 do
+        let c = FrameCell()
+        c.k = k
+        let bg = px.Rect(CELL - 4, CELL - 4, '#1c2136').setLineColor('#333d5e').setAnchor(0, 0)
+        let back = px.DotMap({{CHECK1, CHECK2}, {CHECK2, CHECK1}}).setAnchor(0, 0).setScaleX(pic.w * sc / 2).setScaleY(pic.h * sc / 2)
+        let thumb = px.DotMap(pic.w, pic.h).setAnchor(0, 0).setScale(sc)
+        let num = ui.label('{k}', '#c8d2ee').setAnchor(0, 0)
+        let badgeW = math.max(12, num.getWidth() + 4)
+        let badge = px.Rect(badgeW, 13, '#0b0e18').setAlpha(0.84).setAnchor(0, 0)
+        let ring = px.Rect(CELL - 4, CELL - 4, nil).setLineColor(ui.theme('focus')).setLineWidth(2).setAnchor(0, 0)
+        c.add(bg, back, thumb, badge, num, ring)
+        let ox = (CELL - 4 - pic.w * sc) // 2
+        let oy = (CELL - 4 - pic.h * sc) // 2
+        back.setXY(ox, oy)
+        thumb.setXY(ox, oy)
+        badge.setXY(1, 1)
+        num.setXY(3, 1)
+        c.thumb = thumb
+        c.ring = ring
+        c.numText = num
+        stripRow.add(c)
+        c.setXY(k * CELL, 0)
+        paintMap(thumb, pic.frames[k])
+        frameCells:push(c)
+    end
+    markStrip()
+end
+
+-- 지금 프레임의 칸에 테두리, 단추와 글
+func markStrip()
+    for c in frameCells do
+        if c.k == pic.cur then
+            c.ring.show()
+            c.numText.setColor(ui.theme('focus'))
+        else
+            c.ring.hide()
+            c.numText.setColor('#c8d2ee')
+        end
+    end
+    frameText.setText('프레임 {pic.cur} · {pic.count()}장')
+    frameButtons[0].setEnabled(pic.count() > 1)
+    frameButtons[1].setEnabled(pic.cur > 0)
+    frameButtons[2].setEnabled(pic.cur < pic.count() - 1)
+end
+
+func stripRoom() return VW - 16 end
+
+func scrollStrip(dx)
+    stripX = math.clamp(stripX + dx, math.min(0, stripRoom() - pic.count() * CELL + 4), 0)
+    stripRow.setX(stripX)
+end
+
+-- 지금 프레임의 칸이 띠 안에 보이게 민다.
+func showCurrentCell()
+    let x = pic.cur * CELL + stripX
+    if x < 0 then
+        scrollStrip(-x)
+    elseif x + CELL > stripRoom() then
+        scrollStrip(stripRoom() - x - CELL)
+    else
+        scrollStrip(0)
+    end
+end
+
+func overStrip(x, y) return x >= VX and x < VX + VW and y >= SY and y < SY + STRIP end
+
+-- 프레임 일(누르는 동안에는 하지 않는다)
+func newFrame(copy)
+    if stroke ~= nil then return end
+    stopPlaying()
+    if not pic.addFrame(copy) then say('프레임은 {MAX_FRAMES}장까지입니다') end
+end
+
+func deleteFrame()
+    if stroke ~= nil then return end
+    stopPlaying()
+    if pic.deleteFrame() then say('프레임을 지웠습니다. Ctrl+Z로 되돌립니다') end
+end
+
+func moveFrame(dir)
+    if stroke ~= nil then return end
+    stopPlaying()
+    pic.moveFrame(dir)
+end
+
+func goFrame(dir)
+    if stroke ~= nil then return end
+    stopPlaying()
+    pic.select(math.clamp(pic.cur + dir, 0, pic.count() - 1))
+end
+
+func cycleOnion()
+    onion = (onion + 1) % 3
+    onionButton.setText('어니언 {ONION_NAMES[onion]} K').setSelected(onion > 0)
+    drawOnion()
+end
+
+func toggleAllFrames()
+    allFrames = not allFrames
+    allButton.setText(if allFrames then '모든 장 A' else '이 장만 A').setSelected(allFrames)
+end
+
+-- 애니메이션 ------------------------------------------------------------------------------------
+-- 프레임 번호가 모두 지금 있는 프레임인가
+func seqValid(a)
+    for f in a.frames do
+        if f >= pic.count() then return false end
+    end
+    return len(a.frames) > 0
+end
+
+-- 재생할 것: 고른 애니메이션, 없으면 모든 프레임을 FRAME_TIME초씩 끝없이
+func currentSeq()
+    if len(pic.anims) > 0 then return pic.anims[animSel] end
+    let fs = {}
+    for k = 0, pic.count() - 1 do fs:push(k) end
+    return {name = '모든 프레임', frames = fs, time = FRAME_TIME * pic.count(), loops = 0}
+end
+
+func loopsText(n) return if n == 0 then '∞' else '{n}번' end
+
+-- 프레임 번호 리스트의 이어진 같은 번호를 한 칸으로: {0, 0, 1} → {{f = 0, n = 2}, {f = 1, n = 1}}
+func stepsOf(frames)
+    let out = {}
+    for f in frames do
+        if len(out) > 0 and out[len(out) - 1].f == f then
+            out[len(out) - 1].n += 1
+        else
+            out:push({f = f, n = 1})
+        end
+    end
+    return out
+end
+
+-- 애니메이션의 프레임 간격(초): 한 바퀴를 차례의 수로 나눈 것
+func intervalOf(a) return math.round(a.time / len(a.frames) * 1000) / 1000 end
+
+-- 목록을 다시 쓴다.
+func refreshAnims()
+    animSel = math.clamp(animSel, 0, math.max(0, len(pic.anims) - 1))
+    animTop = math.clamp(animTop, math.max(0, animSel - ANIM_ROWS + 1), animSel)
+    animTop = math.clamp(animTop, 0, math.max(0, len(pic.anims) - ANIM_ROWS))
+    animRows.clear()
+    for r = 0, ANIM_ROWS - 1 do
+        let i = animTop + r
+        if i >= len(pic.anims) then break end
+        let a = pic.anims[i]
+        let row = AnimRow()
+        row.i = i
+        let bg = px.Rect(PREV_W - 2, 22, if i == animSel then '#2b4478' else '#1a2036').setAnchor(0, 0)
+        row.add(bg)
+        if i == animSel then
+            row.add(px.Rect(PREV_W - 2, 22, nil).setLineColor(ui.theme('focus')).setAnchor(0, 0))
+        end
+        let t1 = ui.label(a.name).setAnchor(0, 0.5)
+        let t2 = ui.label('{len(stepsOf(a.frames))}칸 {intervalOf(a)}초 간격 {loopsText(a.loops)}', if i == animSel then '#d8e4ff' else DIM).setAnchor(1, 0.5)
+        row.add(t1, t2)
+        t1.setXY(6, 11)
+        t2.setXY(PREV_W - 8, 11)
+        animRows.add(row)
+        row.setXY(1, 1 + r * 24)
+    end
+    if len(pic.anims) == 0 then
+        animNote.setText('없음. ▶은 모든 프레임을 {FRAME_TIME}초씩').show()
+    else
+        animNote.hide()
+    end
+    if len(pic.anims) > ANIM_ROWS then
+        animHead.setText('애니메이션 {animTop + 1}~{math.min(animTop + ANIM_ROWS, len(pic.anims))}/{len(pic.anims)}')
+    else
+        animHead.setText('애니메이션')
+    end
+    for b in animButtons do b.setEnabled(len(pic.anims) > 0) end
+end
+
+func animsChanged()
+    stopPlaying()
+    refreshAnims()
+end
+
+func overAnims(x, y) return x >= RX and x < RX + PREV_W and y >= AY + 14 and y < AY + 14 + ANIM_ROWS * 24 end
+
+func scrollAnims(n)
+    animTop = math.clamp(animTop - n, 0, math.max(0, len(pic.anims) - ANIM_ROWS))
+    let keep = animSel
+    animSel = math.clamp(animSel, animTop, animTop + ANIM_ROWS - 1)
+    if animSel ~= keep then stopPlaying() end
+    refreshAnims()
+end
+
+-- 미리보기 칸의 재생: px.Sprite와 같은 셈으로 보인다. 보이는 프레임은 frames[floor(t × n / (time × FPS)) mod n],
+-- t는 재생한 뒤의 프레임 수다. 되풀이가 끝나면 마지막 프레임에 멈춘다.
+func togglePlay()
+    if playing then
+        stopPlaying()
+        return
+    end
+    let a = currentSeq()
+    if not seqValid(a) then return end
+    playSeq = {name = a.name, frames = a.frames:copy(), time = a.time, loops = a.loops}
+    playing = true
+    playTicks = 0
+    playButton.setText('■ 멈춤 P').setSelected(true)
+    drawPreview(playSeq.frames[0])
+end
+
+func stopPlaying()
+    if not playing then return end
+    playing = false
+    playButton.setText('▶ 재생 P').setSelected(false)
+    drawPreview(pic.cur)
+end
+
+func stepPlay(dt)
+    if not playing then return end
+    let a = playSeq
+    let n = len(a.frames)
+    let span = a.time / dt                     -- 한 바퀴의 프레임 수(time × FPS)
+    if a.loops > 0 and playTicks >= a.loops * span then
+        if previewFrame ~= a.frames[n - 1] then drawPreview(a.frames[n - 1]) end
+        playing = false
+        playButton.setText('▶ 재생 P').setSelected(false)
+        return
+    end
+    let k = a.frames[math.floor(playTicks * n / span) % n]
+    if k ~= previewFrame then drawPreview(k) end
+    playTicks += 1
+end
+
+-- 애니메이션 창: 이름, 프레임 차례와 칸마다의 길이, 프레임 간격, 되풀이. i가 nil이면 새로 만든다.
+-- px.Sprite는 프레임마다 다른 시간을 받지 않으므로, 길이 ×n인 칸은 저장할 때 같은 프레임 n개가 된다
+-- (frames = {0, 0, 1}, time = 간격 × 3). 다시 열면 이어진 같은 프레임을 한 칸 ×n으로 묶어 보인다.
+func editAnim(i)
+    if stroke ~= nil then return end
+    if i == nil and len(pic.anims) >= MAX_ANIMS then
+        say('애니메이션은 {MAX_ANIMS}개까지입니다')
+        return
+    end
+    stopPlaying()
+    let old = if i == nil then nil else pic.anims[i]
+    let name = ''
+    let fresh = true
+    let steps = {}                      -- 칸: {f = 프레임, n = 길이(간격의 몇 배)}
+    let sel = 0                         -- 고른 칸
+    let iv = FRAME_TIME                 -- 프레임 간격(초)
+    let loops = 0
+    if old == nil then
+        for n in ANIM_PRESETS do
+            if name == '' and pic.animIndex(n) == nil then name = n end
+        end
+        if name == '' then name = 'anim{len(pic.anims) + 1}' end
+        for k = 0, pic.count() - 1 do steps:push({f = k, n = 1}) end
+    else
+        name = old.name
+        steps = stepsOf(old.frames)
+        iv = intervalOf(old)
+        loops = old.loops
+    end
+    sel = len(steps) - 1
+    let changed = true                  -- 칸 줄을 다시 그려야 하는가
+    let ticks = 0                       -- 창의 미리보기가 돈 프레임 수
+    let shownK = -1
+    func total()
+        let t = 0
+        for s in steps do t += s.n end
+        return t
+    end
+    let win = openModal(560, 440, if old == nil then '새 애니메이션' else '애니메이션 고치기')
+    -- 이름
+    text(win, '이름', -260, -178, 0, DIM)
+    let field = px.Rect(200, 24, '#0b0e1a').setLineColor(ui.theme('panelLine'))
+    win.add(field)
+    field.setXY(-120, -178)
+    let shown = text(win, '', -214, -178, 0)
+    for j, n in ANIM_PRESETS do
+        button(win, n, func()
+            name = n
+            fresh = true
+        end, 54, -230 + j * 58, -148)
+    end
+    -- 창 안의 미리보기: 고친 차례와 간격으로 끝없이 돈다
+    let pbox = px.Rect(92, 92, PREVIEW_BACKS[0]).setLineColor('#475580').setAnchor(0, 0)
+    win.add(pbox)
+    pbox.setXY(164, -186)
+    let psc = 76 / math.max(pic.w, pic.h)
+    if psc >= 1 then psc = math.floor(psc) end
+    let pmap = px.DotMap(pic.w, pic.h).setAnchor(0, 0).setScale(psc)
+    win.add(pmap)
+    pmap.setXY(164 + (92 - pic.w * psc) // 2, -186 + (92 - pic.h * psc) // 2)
+    -- 차례: 칸을 누르면 고른다. 아래 프레임 칸을 누르면 고른 칸 뒤에 더한다
+    text(win, '차례: 칸을 누르면 고른다. 아래 프레임을 누르면 고른 칸 뒤에 더한다', -260, -86, 0, DIM)
+    let chips = px.Group()
+    win.add(chips)
+    chips.setXY(-260, -62)
+    let room = 520
+    func addAt(k)
+        if total() >= 256 then return end
+        if len(steps) > 0 and steps[sel].f == k then
+            steps[sel].n += 1               -- 같은 프레임을 이어 넣으면 그 칸이 길어진다
+        else
+            steps:insert(if len(steps) == 0 then 0 else sel + 1, {f = k, n = 1})
+            sel = if len(steps) == 1 then 0 else sel + 1
+        end
+        changed = true
+    end
+    func hold(d)
+        if len(steps) == 0 then return end
+        let s = steps[sel]
+        if d > 0 and (s.n >= 16 or total() >= 256) then return end
+        s.n = math.clamp(s.n + d, 1, 16)
+        changed = true
+    end
+    func pick(d)
+        if len(steps) == 0 then return end
+        sel = math.clamp(sel + d, 0, len(steps) - 1)
+        changed = true
+    end
+    func drawChips()
+        chips.clear()
+        if len(steps) == 0 then
+            chips.add(ui.label('(비었음)', DIM).setAnchor(0, 0.5))
+            return
+        end
+        -- 고른 칸이 보이게 앞에서부터 칸을 놓는다(넘치면 앞을 덜어 낸다)
+        let widths = {}
+        for s in steps do
+            let t = ui.label(if s.n == 1 then '{s.f}' else '{s.f}×{s.n}')
+            widths:push(math.max(24, t.getWidth() + 12))
+        end
+        let first = 0
+        let used = 0
+        for k = 0, sel do used += widths[k] + 4 end
+        while used > room - 30 and first < sel do
+            used -= widths[first] + 4
+            first += 1
+        end
+        let x = 0
+        if first > 0 then
+            chips.add(ui.label('…', DIM).setAnchor(0, 0.5))
+            x = 16
+        end
+        for k = first, len(steps) - 1 do
+            if x + widths[k] > room then
+                let more = ui.label('…', DIM).setAnchor(0, 0.5)
+                chips.add(more)
+                more.setX(x)
+                break
+            end
+            let s = steps[k]
+            let c = PickCell()
+            c.k = k
+            c.onPick = func(n)
+                sel = n
+                changed = true
+            end
+            let bg = px.Rect(widths[k], 22, if k == sel then '#3a4478' else '#262d52').setAnchor(0, 0.5)
+            let t = ui.label(if s.n == 1 then '{s.f}' else '{s.f}×{s.n}').setAnchor(0.5, 0.5)
+            c.add(bg, t)
+            t.setX(widths[k] / 2)
+            if k == sel then c.add(px.Rect(widths[k], 22, nil).setLineColor(ui.theme('focus')).setAnchor(0, 0.5)) end
+            chips.add(c)
+            c.setX(x)
+            x += widths[k] + 4
+        end
+    end
+    let bx = -260
+    func stepButton(label, f, w)
+        let b = button(win, label, f, w, bx + w // 2, -32)
+        bx += w + 4
+        return b
+    end
+    stepButton('◀', func() pick(-1) end, 28)
+    stepButton('▶', func() pick(1) end, 28)
+    bx += 6
+    stepButton('길게 +', func() hold(1) end, 60)
+    stepButton('짧게 −', func() hold(-1) end, 60)
+    styleDanger(stepButton('빼기', func()
+        if len(steps) == 0 then return end
+        steps:remove(sel)
+        sel = math.clamp(sel, 0, math.max(0, len(steps) - 1))
+        changed = true
+    end, 48))
+    styleDanger(stepButton('비우기', func()
+        steps = {}
+        sel = 0
+        changed = true
+    end, 56))
+    stepButton('모두', func()
+        steps = {}
+        for k = 0, pic.count() - 1 do steps:push({f = k, n = 1}) end
+        sel = len(steps) - 1
+        changed = true
+    end, 50)
+    -- 프레임 칸: 16개씩 네 줄, 30점 간격 (어두운 선택 웰)
+    let gridWell = px.Rect(520, 124, BAR_DEEP).setLineColor(LINE).setAnchor(0, 0)
+    win.add(gridWell)
+    gridWell.setXY(-262, -15)
+    let sc = 24 / math.max(pic.w, pic.h)
+    if sc >= 1 then sc = math.floor(sc) end
+    for k = 0, pic.count() - 1 do
+        let c = PickCell()
+        c.k = k
+        c.onPick = addAt
+        let bg = px.Rect(28, 28, '#262d52').setAnchor(0, 0)
+        let m = px.DotMap(pic.w, pic.h).setAnchor(0, 0).setScale(sc)
+        paintMap(m, pic.frames[k])
+        let num = ui.label('{k}', DIM).setAnchor(0, 0).setAlpha(0.7)
+        c.add(bg, m, num)
+        m.setXY((28 - pic.w * sc) // 2, (28 - pic.h * sc) // 2)
+        win.add(c)
+        c.setXY(-260 + (k % 16) * 30, -12 + (k // 16) * 30)
+    end
+    -- 간격과 되풀이
+    let ivText = text(win, '', -260, 124, 0)
+    func setIv(v)
+        iv = math.clamp(math.round(v * 100) / 100, 0.01, MAX_TIME)
+        while iv > 0.01 and iv * math.max(1, total()) > MAX_TIME do iv = math.round((iv - 0.01) * 100) / 100 end
+    end
+    button(win, '−0.05', func() setIv(iv - 0.05) end, 52, 30, 124)
+    button(win, '−0.01', func() setIv(iv - 0.01) end, 52, 86, 124)
+    button(win, '+0.01', func() setIv(iv + 0.01) end, 52, 142, 124)
+    button(win, '+0.05', func() setIv(iv + 0.05) end, 52, 198, 124)
+    let loopsButton = button(win, '', func() loops = (loops + 1) % 4 end, 110, -205, 156)
+    let totalText = text(win, '', -140, 156, 0, DIM)
+    let note = text(win, '', 0, 200, 0.5)
+    func problem()
+        if name:match('^[a-z][a-z0-9]*$') == nil then return '이름은 영문 소문자로 시작하고 a~z, 0~9만 쓴다' end
+        let at = pic.animIndex(name)
+        if at ~= nil and at ~= i then return '{name}은(는) 이미 있습니다' end
+        if len(steps) == 0 then return '차례에 프레임을 하나 이상 넣어 주세요' end
+        return nil
+    end
+    func refresh()
+        shown.setText('{name}{if px.frame() // 20 % 2 == 0 then '_' else ''}').setColor(if fresh then DIM else ui.theme('text'))
+        if changed then
+            changed = false
+            drawChips()
+        end
+        let n = total()
+        ivText.setText('프레임 간격 {iv}초 (60FPS에서 {math.round(iv * 60)}프레임)')
+        loopsButton.setText('되풀이 {loopsText(loops)}')
+        totalText.setText('한 바퀴 {math.round(iv * n * 1000) / 1000}초 · 칸 {len(steps)}개, 간격 {n}개')
+        let why = problem()
+        note.setText(why or '이름은 a~z, 0~9 키로 쓴다(Backspace로 지운다). 칸의 ×n은 간격의 n배 동안 보인다').setColor(if why ~= nil then '#ff9a9a' else DIM)
+        -- 미리보기: Sprite와 같은 셈(frames[floor(t × n / (time × FPS)) mod n])
+        if n == 0 then
+            if shownK ~= -1 then pmap.clear() end
+            shownK = -1
+            return
+        end
+        let span = iv * n / frameDt
+        let at = math.floor(ticks * n / span) % n
+        let k = 0
+        for s in steps do
+            if at < s.n then
+                k = s.f
+                break
+            end
+            at -= s.n
+        end
+        if k ~= shownK then
+            paintMap(pmap, pic.frames[k])
+            shownK = k
+        end
+        ticks += 1
+    end
+    func ok()
+        if problem() ~= nil then return end
+        let list2 = copyAnims(pic.anims)
+        let fs = {}
+        for s in steps do
+            for _ = 1, s.n do fs:push(s.f) end
+        end
+        let a = {name = name, frames = fs, time = math.round(iv * len(fs) * 1000000) / 1000000, loops = loops}
+        if i == nil then
+            list2:push(a)
+            animSel = len(list2) - 1
+        else
+            list2[i] = a
+        end
+        closeModal()
+        pic.setAnims(list2)
+        say('애니메이션 {name}: 칸 {len(steps)}개, 간격 {iv}초, 한 바퀴 {a.time}초. ▶로 미리 본다')
+    end
+    stylePrimary(button(win, '확인 Enter', ok, 110, 120, 166))
+    button(win, '취소', closeModal, 80, 222, 166)
+    modal.onKey = func()
+        for k in nameKeys do
+            if px.keyPressed(k) then
+                if fresh then name = '' end
+                if len(name) < 24 then name = '{name}{k}' end
+                fresh = false
+            end
+        end
+        if px.keyPressed('backspace') then
+            name = if fresh then '' else name:slice(0, math.max(len(name) - 1, 0))
+            fresh = false
+        end
+        if px.keyPressed('enter') then
+            ok()
+            return
+        end
+        refresh()
+    end
+    refresh()
+end
+
+func deleteAnim()
+    if len(pic.anims) == 0 or stroke ~= nil then return end
+    let list2 = copyAnims(pic.anims)
+    let a = list2:remove(animSel)
+    pic.setAnims(list2)
+    say('애니메이션 {a.name}을(를) 지웠습니다. Ctrl+Z로 되돌립니다')
+end
+
+-- 색 --------------------------------------------------------------------------------------------
+func hexOf(r, g, b) return '#%02x%02x%02x':format(r, g, b) end
+
+func setColorL(c)
+    colorL = c
+    swatchL.setColor(c)
+    if c == nil then
+        hexText.setText('왼쪽: 투명(지우기)')
+        for s in sliders do s.setValue(0) end
+    else
+        hexText.setText('왼쪽: {c}')
+        for i, s in sliders do s.setValue(toNum(c:slice(1 + 2 * i, 3 + 2 * i), 16)) end
+    end
+    for i, s in sliders do sliderTexts[i].setText(toStr(s.value)) end
+    markShade()
+end
+
+func setColorR(c)
+    colorR = c
+    swatchR.setColor(c)
+end
+
+func swapColors()
+    let c = colorL
+    setColorL(colorR)
+    setColorR(c)
+end
+
+-- RGB 막대를 움직였다: 왼쪽 색을 바꾼다(투명이었으면 검정에서 시작한다).
+func sliderMoved()
+    setColorL(hexOf(sliders[0].value, sliders[1].value, sliders[2].value))
+end
+
+-- '#rrggbb'의 색상(0~1), 채도, 밝기(HSL)
+func toHsl(c)
+    let r = toNum(c:slice(1, 3), 16) / 255
+    let g = toNum(c:slice(3, 5), 16) / 255
+    let b = toNum(c:slice(5, 7), 16) / 255
+    let hi = math.max(r, g, b)
+    let lo = math.min(r, g, b)
+    let l = (hi + lo) / 2
+    if hi == lo then return 0, 0, l end
+    let d = hi - lo
+    let s = if l > 0.5 then d / (2 - hi - lo) else d / (hi + lo)
+    let h = 0
+    if hi == r then
+        h = (g - b) / d + (if g < b then 6 else 0)
+    elseif hi == g then
+        h = (b - r) / d + 2
+    else
+        h = (r - g) / d + 4
+    end
+    return h / 6, s, l
+end
+
+-- HSL → '#rrggbb'
+func fromHsl(h, s, l)
+    let q = if l < 0.5 then l * (1 + s) else l + s - l * s
+    let p = 2 * l - q
+    func part(t)
+        if t < 0 then t += 1 end
+        if t > 1 then t -= 1 end
+        let v = p
+        if t < 1 / 6 then
+            v = p + (q - p) * 6 * t
+        elseif t < 1 / 2 then
+            v = q
+        elseif t < 2 / 3 then
+            v = p + (q - p) * (2 / 3 - t) * 6
+        end
+        return math.clamp(math.round(v * 255), 0, 255)
+    end
+    return hexOf(part(h + 1 / 3), part(h), part(h - 1 / 3))
+end
+
+-- 기본색 c의 밝기 n단계, 가장 밝은 것부터 가장 어두운 것까지. 색상과 채도는 두고 HSL의 밝기만 바꾼다.
+-- c는 제 밝기에 맞는 칸에 그대로 들고, 그 위는 SHADE_TOP까지, 아래는 SHADE_BOTTOM까지 고르게 나눈다.
+func shadesOf(c, n)
+    let h, s, l = toHsl(c)
+    let at = math.clamp(math.round((SHADE_TOP - l) / (SHADE_TOP - SHADE_BOTTOM) * (n - 1)), 0, n - 1)
+    let out = {}
+    for k = 0, n - 1 do
+        if k == at then
+            out:push(c)
+        elseif k < at then
+            out:push(fromHsl(h, s, SHADE_TOP + (l - SHADE_TOP) * k / at))
+        else
+            out:push(fromHsl(h, s, l + (SHADE_BOTTOM - l) * (k - at) / (n - 1 - at)))
+        end
+    end
+    return out
+end
+
+-- 기본색을 골랐다(팔레트의 칸, 왼쪽이나 오른쪽 버튼): 밝기 칸을 그 색으로 채운다.
+-- 밝기 칸이나 최근 색에서 고를 때는 그대로 둔다(누른 칸이 자리를 옮기지 않게).
+func showShades(c)
+    shadeText.setText('{c}의 밝기: 밝음 → 어두움')
+    for k, v in shadesOf(c, SHADES) do shadeSwatches[k].setColor(v) end
+    markShade()
+end
+
+-- 왼쪽 색이 밝기 칸에 있으면 그 칸에 흰 테두리
+func markShade()
+    for s in shadeSwatches do
+        if s.color == colorL then
+            shadeMark.show().setXY(s.getX() - 1, s.getY() - 1)
+            return
+        end
+    end
+    shadeMark.hide()
+end
+
+func addRecent(c)
+    let i = recent:indexOf(c)
+    if i ~= nil then recent:remove(i) end
+    recent:insert(0, c)
+    while len(recent) > len(recentSwatches) do recent:pop() end
+    for k, s in recentSwatches do
+        s.active = k < len(recent)
+        s.setColor(if s.active then recent[k] else nil)
+        s.setAlpha(if s.active then 1 else 0.35)
+    end
+end
+
+-- 도구와 보기 ------------------------------------------------------------------------------------
+func setTool(id)
+    tool = id
+    for i, b in toolButtons do b.setSelected(TOOL_IDS[i] == id) end
+end
+
+func toggleFilled()
+    filled = not filled
+    filledButton.setText('채움 {if filled then '켬' else '끔'} T').setSelected(filled)
+end
+
+func cycleMirror()
+    mirrorMode = (mirrorMode + 1) % 4
+    mirrorButton.setText('대칭 {MIRROR_NAMES[mirrorMode]} M').setSelected(mirrorMode > 0)
+    rebuildGuides()
+end
+
+func toggleGrid()
+    showGrid = not showGrid
+    gridButton.setText('격자 {if showGrid then '켬' else '끔'} G').setSelected(showGrid)
+    rebuildGrid()
+end
+
+func say(s)
+    toastText = s
+    toastUntil = px.time() + 3
+end
+
+-- 그림 전체를 바꾸는 일은 누르는 동안에는 하지 않는다(획을 기록하는 중이다).
+func undo()
+    if stroke == nil then pic.undo() end
+end
+func redo()
+    if stroke == nil then pic.redo() end
+end
+func whole(f)
+    if stroke == nil then f() end
+end
+
+-- 창(대화) --------------------------------------------------------------------------------------
+-- 가림막 위의 가운데 창. 닫을 때까지 그리기와 단축키가 멈춘다.
+func openModal(w, h, title)
+    closeModal()
+    let m = Modal()
+    m.shade = ui.Shade(0.55).setLayer('ui')
+    m.win = ui.Panel(w, h).setLayer('ui').setXY(SW // 2, SH // 2)
+    let t = ui.label(title, ui.theme('focus'))
+    let sep = px.Rect(w - 24, 1, LINE).setAnchor(0.5, 0)
+    m.win.add(t, sep)
+    t.setAnchor(0.5, 0).setXY(0, -(h // 2) + 8)
+    sep.setXY(0, -(h // 2) + 27)
+    modal = m
+    hover.hide()
+    return m.win
+end
+
+func closeModal()
+    if modal == nil then return end
+    modal.shade.remove()
+    modal.win.remove()
+    modal = nil
+    worksList = nil
+end
+
+func button(win, label, f, w, x, y)
+    let b = ui.Button(label, f, w)
+    win.add(b)
+    b.setXY(x, y)
+    return b
+end
+
+func text(win, s, x, y, ax, color = nil)
+    let t = ui.label(s, color)
+    win.add(t)
+    t.setAnchor(ax, 0.5).setXY(x, y)
+    return t
+end
+
+func nameProblem(s)
+    if s == '' then return '이름을 써 주세요' end
+    if s:match('^[a-z][a-z0-9]*$') == nil then return '첫 글자는 영문 소문자여야 합니다' end
+    if RESERVED:contains(s) or s:match('^com%d$') ~= nil or s:match('^lpt%d$') ~= nil then
+        return 'Sofia나 Windows가 쓰는 이름이라 쓸 수 없습니다'
+    end
+    return nil
+end
+
+-- works/에 없는 첫 'dotN'
+func freeName()
+    let n = 1
+    while file.exists('works/dot{n}.json') do n += 1 end
+    return 'dot{n}'
+end
+
+-- 이름 묻기. pixel에는 글자 입력(IME)이 없으므로 a~z, 0~9 키로 쓴다(내보낸 .sf의 모듈 이름도 된다).
+-- 처음 보이는 이름은 제안이라, 처음 누른 글자가 그 이름을 바꾼다(Backspace는 다 지운다).
+func askName(title, initial, onOk)
+    let win = openModal(360, 150, title)
+    let name = initial
+    let fresh = true
+    let field = px.Rect(240, 24, '#0b0e1a').setLineColor(ui.theme('panelLine'))
+    win.add(field)
+    field.setXY(0, -24)
+    let shown = text(win, '', -112, -24, 0)
+    let note = text(win, '', 0, 6, 0.5)
+    func refresh()
+        shown.setText('{name}{if px.frame() // 20 % 2 == 0 then '_' else ''}').setColor(if fresh then DIM else ui.theme('text'))
+        let problem = nameProblem(name)
+        if problem ~= nil then
+            note.setText(problem).setColor('#ff9a9a')
+        elseif name ~= pic.name and file.exists('works/{name}.json') then
+            note.setText('works/{name}.json이 있습니다. 덮어씁니다').setColor(ui.theme('focus'))
+        else
+            note.setText('a~z, 0~9 키로 쓴다. Backspace로 지운다').setColor(DIM)
+        end
+    end
+    func ok()
+        if nameProblem(name) ~= nil then return end
+        closeModal()
+        onOk(name)
+    end
+    button(win, '확인 Enter', ok, 100, -56, 50)
+    button(win, '취소', closeModal, 100, 56, 50)
+    modal.onKey = func()
+        for k in nameKeys do
+            if px.keyPressed(k) then
+                if fresh then name = '' end
+                if len(name) < 24 then name = '{name}{k}' end
+                fresh = false
+            end
+        end
+        if px.keyPressed('backspace') then
+            name = if fresh then '' else name:slice(0, math.max(len(name) - 1, 0))
+            fresh = false
+        end
+        if px.keyPressed('enter') then
+            ok()
+            return
+        end
+        refresh()
+    end
+    refresh()
+end
+
+-- 크기 묻기: 가로·세로를 1~128에서 고른다.
+func askSize(title, okText, onOk)
+    let win = openModal(380, 200, title)
+    let size = {pic.w, pic.h}
+    let labels = {}
+    func refresh()
+        labels[0].setText('가로 {size[0]}')
+        labels[1].setText('세로 {size[1]}')
+    end
+    for k = 0, 1 do
+        let y = -48 + k * 32
+        labels:push(text(win, '', -170, y, 0))
+        for j, d in {-8, -1, 1, 8} do
+            button(win, if d > 0 then '+{d}' else '{d}', func()
+                size[k] = math.clamp(size[k] + d, 1, MAX_SIZE)
+                refresh()
+            end, 42, -42 + j * 48, y)
+        end
+    end
+    for j, n in {8, 16, 24, 32, 48, 64} do
+        button(win, '{n}', func()
+            size[0] = n
+            size[1] = n
+            refresh()
+        end, 42, -150 + j * 54, 22)
+    end
+    button(win, okText, func()
+        closeModal()
+        onOk(size[0], size[1])
+    end, 120, -66, 70)
+    button(win, '취소', closeModal, 100, 66, 70)
+    refresh()
+end
+
+-- 저장하지 않은 그림을 버리기 전에 묻는다.
+func confirmDiscard(question, onOk)
+    if not pic.isDirty() then
+        onOk()
+        return
+    end
+    let win = openModal(420, 140, '저장하지 않은 그림')
+    let t = text(win, '{docName()}을(를) 저장하지 않았습니다. {question}', 0, -16, 0.5)
+    t.setWidth(380)
+    button(win, '저장하고 계속', func()
+        closeModal()
+        save(onOk)
+    end, 120, -128, 42)
+    button(win, '버리기', func()
+        closeModal()
+        onOk()
+    end, 100, 0, 42)
+    button(win, '취소', closeModal, 100, 118, 42)
+end
+
+-- 열기 창: works/의 그림을 작은 그림과 함께 보인다. 휠이나 끌기로 넘긴다.
+func showWorks()
+    let names = {}
+    if file.isDir('works') then
+        for n in file.list('works') do
+            if n:endsWith('.json') and not n:startsWith('_') then names:push(n:slice(0, len(n) - 5)) end
+        end
+    end
+    if len(names) == 0 then
+        say('works/에 저장한 그림이 없습니다')
+        return
+    end
+    let win = openModal(380, 400, '열기')
+    let clip = px.Group()
+    win.add(clip)
+    clip.setY(-6).setClip(350, 300)
+    let rows = px.Group()
+    clip.add(rows)
+    for i, n in names do
+        let row = makeRow(n)
+        rows.add(row)
+        row.setXY(0, -150 + 24 + i * 50)
+    end
+    worksList = rows
+    worksMin = math.min(0, 300 - 50 * len(names))
+    button(win, '취소', closeModal, 100, 0, 174)
+    modal.onWheel = func(n) scrollWorks(n * 30) end
+end
+
+func makeRow(name)
+    let row = WorkRow()
+    row.name = name
+    let bg = px.Rect(340, 46, '#262d52')
+    row.add(bg)
+    let ok, data = readWork(name)
+    if ok then
+        let thumb = px.DotMap(data.w, data.h)
+        for i, c in data.frames[0] do
+            if c ~= nil then thumb.point(i % data.w, i // data.w, c) end
+        end
+        let s = 40 / math.max(data.w, data.h)
+        thumb.setScale(if s >= 1 then math.floor(s) else s)
+        row.add(thumb)
+        thumb.setX(-145)
+    end
+    text(row, name, -116, -8, 0)
+    let why = if ok then '{data.w} × {data.h}{if len(data.frames) > 1 then ' · {len(data.frames)}프레임' else ''}{if len(data.anims) > 0 then ' · 애니메이션 {len(data.anims)}' else ''}' else '읽을 수 없음: {data}'
+    let t = text(row, why, -116, 9, 0, if ok then DIM else '#ff9a9a')
+    while t.getWidth() > 280 do                 -- 줄에 들어가게 끝을 줄인다
+        why = why:slice(0, len(why) - 1)
+        t.setText('{why}…')
+    end
+    return row
+end
+
+-- works/이름.json을 읽는다: true와 {w, h, frames, anims, columns}, 또는 false와 까닭('main.sf:12: ' 같은 위치는 뗀다)
+func readWork(name)
+    let ok, r = pcall(func() return fromData(json.decode(file.read('works/{name}.json'))) end)
+    if ok then return true, r end
+    return false, toStr(r):gsub('^[%w_./]+:%d+: ', '')
+end
+
+func scrollWorks(dy)
+    if worksList == nil then return end
+    worksList.setY(math.clamp(worksList.getY() + dy, worksMin, 0))
+end
+
+func chooseWork(name)
+    let ok, r = readWork(name)
+    if not ok then return end                   -- 까닭은 그 줄에 보인다
+    closeModal()
+    pic.load(r.w, r.h, r.frames, name, r.anims, r.columns)
+    fit()
+    writeAutosave()
+    say('works/{name}.json을 열었습니다')
+end
+
+-- 파일 -----------------------------------------------------------------------------------------
+func docName() return if pic.name == nil then '이름 없는 그림' else pic.name end
+
+func newPicture()
+    confirmDiscard('새 그림을 만들까요?', func()
+        askSize('새 그림', '만들기', func(w, h)
+            pic.load(w, h, {blank(w, h)}, nil)
+            fit()
+            say('새 그림 {w} × {h}')
+        end)
+    end)
+end
+
+func openWorks()
+    confirmDiscard('다른 그림을 열까요?', showWorks)
+end
+
+func resizePicture()
+    askSize('크기 바꾸기 (왼쪽 위를 둔다)', '바꾸기', func(w, h)
+        if w == pic.w and h == pic.h then return end
+        pic.resize(w, h)
+        say('크기를 바꿨습니다({w} × {h}). Ctrl+Z로 되돌릴 수 있습니다')
+    end)
+end
+
+func save(after = nil)
+    if pic.name == nil then
+        saveAs(after)
+        return
+    end
+    writeWork(pic.name)
+    if after ~= nil then after() end
+end
+
+func saveAs(after = nil)
+    askName('다른 이름으로 저장', pic.name or freeName(), func(n)
+        writeWork(n)
+        if after ~= nil then after() end
+    end)
+end
+
+func writeWork(n)
+    file.makeDir('works')
+    file.write('works/{n}.json', json.encode(toData(pic)))
+    pic.name = n
+    pic.markSaved()
+    writeAutosave()
+    say('works/{n}.json에 저장했습니다')
+end
+
+-- 내보내기(code): exports/이름.sf를 만들고 IDE에 클립보드 복사를 알린다.
+-- 내보내기(png): exports/이름.png를 만들고 IDE의 현재 프로젝트 폴더에도 생성하게 알린다.
+-- IDE에 알리는 것은 print한 '@@SOFIA_IDE_…' 한 줄이다. 편집기는 IDE에서 켰는지 알 수 없으므로(환경을 읽는
+-- 함수가 없다), 알림 글은 IDE 밖에서 켰을 때도 맞게 쓴다.
+-- 둘 다 works/이름.json을 함께 저장한다(원본과 내보낸 것이 같은 그림이게). 이름이 없으면 먼저 정한다.
+func exportCode()
+    if pic.name ~= nil then
+        writeWork(pic.name)
+        writeCodeExport(pic.name)
+        return
+    end
+    askName('내보낼 이름 (code)', freeName(), func(n)
+        writeWork(n)
+        writeCodeExport(n)
+    end)
+end
+
+func exportPng()
+    if pic.name ~= nil then
+        writeWork(pic.name)
+        writePngExport(pic.name)
+        return
+    end
+    askName('내보낼 이름 (png)', freeName(), func(n)
+        writeWork(n)
+        writePngExport(n)
+    end)
+end
+
+-- 프레임이 하나이고 애니메이션이 없으면 한 장짜리 그림(px.DotMap, PNG 한 장), 아니면 스프라이트
+-- (px.ImageSheet와 px.Sprite를 만드는 모듈과 시트 PNG)다. 스프라이트 모듈은 시트 PNG를 읽으므로 둘을 함께 쓴다.
+func isSprite() return pic.count() > 1 or len(pic.anims) > 0 end
+
+func writeCodeExport(n)
+    file.makeDir('exports')
+    if isSprite() then
+        file.writeBytes('exports/{n}.png', export.sheetBytes(pic))
+        file.write('exports/{n}.sf', export.spriteCode(pic, n))
+        print('@@SOFIA_IDE_EXPORT_PNG exports/{n}.png')
+        print('@@SOFIA_IDE_CLIPBOARD_FILE exports/{n}.sf')
+        say('exports/{n}.sf·png를 만들었습니다 (IDE: 코드→클립보드, PNG→프로젝트)')
+        return
+    end
+    file.write('exports/{n}.sf', export.sfCode(pic, n))
+    print('@@SOFIA_IDE_CLIPBOARD_FILE exports/{n}.sf')
+    say('exports/{n}.sf를 만들었습니다 (IDE에서는 클립보드로)')
+end
+
+func writePngExport(n)
+    file.makeDir('exports')
+    file.writeBytes('exports/{n}.png', if isSprite() then export.sheetBytes(pic) else export.pngBytes(pic))
+    print('@@SOFIA_IDE_EXPORT_PNG exports/{n}.png')
+    let what = if isSprite() then '(시트 {pic.count()}프레임) ' else ''
+    say('exports/{n}.png{what}를 만들었습니다 (IDE에서는 프로젝트 폴더로)')
+end
+
+-- 자동 저장: Esc나 창 닫기로 끝나도 다음에 이 그림에서 잇는다.
+func writeAutosave()
+    let d = toData(pic)
+    if pic.name ~= nil then d.name = pic.name end
+    d.dirty = pic.isDirty()
+    d.frame = pic.cur
+    file.makeDir('works')
+    file.write(AUTOSAVE, json.encode(d))
+    autosaved = pic.changes
+end
+
+func restore()
+    if not file.exists(AUTOSAVE) then return false end
+    let ok, d = pcall(func() return json.decode(file.read(AUTOSAVE)) end)
+    let ok2, r = pcall(fromData, d)
+    if not ok or not ok2 then
+        say('{AUTOSAVE}을 읽을 수 없어 새 그림으로 시작합니다')
+        return false
+    end
+    let name = d:get('name')
+    if type(name) ~= 'str' or nameProblem(name) ~= nil then name = nil end
+    pic.load(r.w, r.h, r.frames, name, r.anims, r.columns)
+    let at = d:get('frame')
+    if type(at) == 'num' and at % 1 == 0 then pic.select(math.clamp(at, 0, pic.count() - 1)) end
+    if d:get('dirty') == true then pic.markDirty() end
+    autosaved = pic.changes
+    say('지난번 그림에서 잇습니다')
+    return true
+end
+
+-- Sofia IDE가 둔 그림(OPEN_REQUEST)이 있으면 연다. 꼴은 works/*.json과 같고(시트는 version 2의 frames와
+-- columns) name(쓸 이름), from(원래 PNG의 이름, 알림에 쓴다)이 더 있다. 읽은 파일은 지운다. 저장하지 않은 그림이 있으면 먼저 묻는다(열기와 같다).
+-- IDE는 PNG를 읽어 이 파일을 두고 이 편집기를 켜거나(이미 켜져 있으면 그대로), 내보내기(png)가 알린
+-- exports/이름.png를 원래 PNG 자리에 쓴다.
+func checkOpenRequest()
+    if modal ~= nil or stroke ~= nil or not file.exists(OPEN_REQUEST) then return end
+    let ok, d = pcall(func() return json.decode(file.read(OPEN_REQUEST)) end)
+    pcall(file.remove, OPEN_REQUEST)
+    let ok2, r = pcall(fromData, d)
+    if not ok or not ok2 then
+        say('IDE가 보낸 그림을 읽을 수 없습니다')
+        return
+    end
+    let name = d:get('name')
+    if type(name) ~= 'str' or nameProblem(name) ~= nil then name = nil end
+    let from = d:get('from')
+    if type(from) ~= 'str' then from = 'IDE가 보낸 그림' end
+    confirmDiscard('{from}을(를) 열까요?', func()
+        pic.load(r.w, r.h, r.frames, name, r.anims, r.columns)
+        fit()
+        writeAutosave()
+        let what = if pic.count() > 1 then '({pic.count()}프레임) ' else ''
+        say('{from}{what}을(를) 열었습니다. 내보내기(png)로 그 파일에 다시 씁니다')
+    end)
+end
+
+-- 화면 만들기 ----------------------------------------------------------------------------------
+func buildView()
+    view = px.Group().setXY(VX, VY).setClip(VW, VH, VW / 2, VH / 2)
+    let pad = Pad(VW, VH, '#0e111b').setAnchor(0, 0)
+    view.add(pad)
+    board = px.Group()
+    view.add(board)
+end
+
+func buildTopBar()
+    px.Rect(SW, TOP, BAR).setAnchor(0, 0).setXY(0, 0)
+    px.Rect(SW, 1, LINE).setAnchor(0, 0).setXY(0, TOP - 1)
+    let x = 8
+    func add(label, f, w, gap = 4)
+        let b = ui.Button(label, f, w).setXY(x + w // 2, TOP // 2)
+        x += w + gap
+        return b
+    end
+    func vsep()
+        px.Rect(1, 20, LINE).setAnchor(0, 0.5).setXY(x - 4, TOP // 2)
+    end
+    add('새로', newPicture, 42)
+    add('열기', openWorks, 42)
+    add('저장', func() save() end, 42)
+    add('다른 이름', func() saveAs() end, 70, 8)
+    vsep()
+    styleExport(add('내보내기(code)', exportCode, 106))
+    styleExport(add('내보내기(png)', exportPng, 98, 8))
+    vsep()
+    undoButton = add('되돌리기', undo, 64)
+    redoButton = add('다시', redo, 42, 8)
+    vsep()
+    add('크기', resizePicture, 42)
+    titleRoom = SW - 8 - x - 8
+    titleText = ui.label('').setAnchor(1, 0.5).setXY(SW - 8, TOP // 2)
+end
+
+func sectionHeader(x, w, y, name)
+    px.Rect(w, 1, LINE).setAnchor(0.5, 0.5).setXY(x, y)
+    let t = ui.label(name, SEC)
+    let bw = t.getWidth() + 8
+    px.Rect(bw, 13, BAR).setAnchor(0.5, 0.5).setXY(x, y)
+    t.setXY(x, y).toFront()
+end
+
+func buildTools()
+    px.Rect(LEFT, SH - TOP - BOTTOM, BAR).setAnchor(0, 0).setXY(0, TOP)
+    px.Rect(1, SH - TOP - BOTTOM, LINE).setAnchor(0, 0).setXY(LEFT - 1, TOP)
+    let cx = LEFT // 2
+    let y = TOP + 11
+    sectionHeader(cx, LEFT - 12, y, '도구')
+    y += 22
+    for i, id in TOOL_IDS do
+        let b = ui.Button('{TOOL_NAMES[i]} {TOOL_KEYS[i]:upper()}', func() setTool(id) end, 84).setXY(cx, y)
+        toolButtons:push(b)
+        y += 28
+    end
+    y += 5
+    sectionHeader(cx, LEFT - 12, y, '옵션 · 보기')
+    filledButton = styleToggle(ui.Button('채움 끔 T', toggleFilled, 84).setXY(cx, y + 22))
+    gridButton = styleToggle(ui.Button('격자 켬 G', toggleGrid, 84).setXY(cx, y + 50)).setSelected(showGrid)
+    mirrorButton = styleToggle(ui.Button('대칭 끔 M', cycleMirror, 84).setXY(cx, y + 78))
+    y += 106
+    sectionHeader(cx, LEFT - 12, y, '그림 전체')
+    allButton = styleToggle(ui.Button('이 장만 A', toggleAllFrames, 84).setXY(cx, y + 22))
+    ui.Button('좌우 반전', func() whole(func() pic.flipX(allFrames) end) end, 84).setXY(cx, y + 50)
+    ui.Button('상하 반전', func() whole(func() pic.flipY(allFrames) end) end, 84).setXY(cx, y + 78)
+    ui.Button('90° 돌리기', func() whole(pic.turn) end, 84).setXY(cx, y + 106)
+    y += 134
+    sectionHeader(cx, LEFT - 12, y, '1점 밀기')
+    ui.Button('←', func() whole(func() pic.shift(-1, 0, allFrames) end) end, 40).setXY(cx - 22, y + 22)
+    ui.Button('→', func() whole(func() pic.shift(1, 0, allFrames) end) end, 40).setXY(cx + 22, y + 22)
+    ui.Button('↑', func() whole(func() pic.shift(0, -1, allFrames) end) end, 40).setXY(cx - 22, y + 50)
+    ui.Button('↓', func() whole(func() pic.shift(0, 1, allFrames) end) end, 40).setXY(cx + 22, y + 50)
+    px.Rect(LEFT - 14, 1, LINE).setAnchor(0.5, 0.5).setXY(cx, y + 72)
+    styleDanger(ui.Button('다 지우기', func() whole(func() pic.clearAll(allFrames) end) end, 84).setXY(cx, y + 90))
+end
+
+-- 아래 프레임 띠: 단추 한 줄과 칸 한 줄
+func buildStrip()
+    px.Rect(VW, STRIP, BAR).setAnchor(0, 0).setXY(VX, SY)
+    px.Rect(VW, 1, '#323c60').setAnchor(0, 0).setXY(VX, SY)
+    let x = VX + 8
+    let y = SY + 16
+    func add(label, f, w)
+        let b = ui.Button(label, f, w).setXY(x + w // 2, y)
+        x += w + 4
+        return b
+    end
+    stylePrimary(add('새 프레임 N', func() newFrame(false) end, 80))
+    add('복사 D', func() newFrame(true) end, 54)
+    frameButtons:push(styleDanger(add('지우기 Del', deleteFrame, 72)))
+    frameButtons:push(add('◀', func() moveFrame(-1) end, 28))
+    frameButtons:push(add('▶', func() moveFrame(1) end, 28))
+    x += 4
+    onionButton = styleToggle(add('어니언 끔 K', cycleOnion, 84))
+    frameText = ui.label('', '#c6d0ee').setAnchor(1, 0.5).setXY(VX + VW - 8, y)
+    -- 썸네일 트랙 배경(어두운 필름 웰)
+    px.Rect(stripRoom() + 4, CELL, BAR_DEEP).setLineColor(LINE).setAnchor(0, 0).setXY(VX + 6, SY + 32)
+    let clip = px.Group().setXY(VX + 8, SY + 34)
+    clip.setClip(stripRoom(), CELL - 4, stripRoom() / 2, (CELL - 4) / 2)
+    stripRow = px.Group()
+    clip.add(stripRow)
+end
+
+func buildSidebar()
+    px.Rect(RIGHT, SH - TOP - BOTTOM, BAR).setAnchor(0, 0).setXY(SW - RIGHT, TOP)
+    px.Rect(1, SH - TOP - BOTTOM, LINE).setAnchor(0, 0).setXY(SW - RIGHT, TOP)
+    -- 미리보기
+    prevBox = PreviewBox().setXY(RX, TOP + 8)
+    prevBg = px.Rect(PREV_W, PREV_H, PREVIEW_BACKS[0]).setLineColor('#3d4870').setAnchor(0, 0)
+    prevBox.add(prevBg)
+    prevCaption = ui.label('', DIM).setAnchor(0, 0).setXY(RX, TOP + 8 + PREV_H + 2)
+    -- 애니메이션: 구분선 + 머리 줄 + 어두운 목록 박스 + 단추
+    let ay = AY
+    px.Rect(PREV_W, 1, LINE).setAnchor(0, 0).setXY(RX, ay - 13)
+    animHead = ui.label('애니메이션', SEC).setAnchor(0, 0.5).setXY(RX, ay)
+    playButton = stylePlay(ui.Button('▶ 재생 P', togglePlay, 84).setXY(RX + PREV_W - 42, ay))
+    px.Rect(PREV_W, ANIM_ROWS * 24 + 2, BAR_DEEP).setLineColor(LINE).setAnchor(0, 0).setXY(RX, ay + 14)
+    animRows = px.Group().setXY(RX, ay + 14)
+    animNote = ui.label('', DIM).setAnchor(0, 0.5).setXY(RX + 8, ay + 14 + 37)
+    let by = ay + 14 + ANIM_ROWS * 24 + 14
+    stylePrimary(ui.Button('새로', func() editAnim(nil) end, 56).setXY(RX + 28, by))
+    animButtons:push(ui.Button('고치기', func() editAnim(animSel) end, 64).setXY(RX + 96, by))
+    animButtons:push(styleDanger(ui.Button('지우기', deleteAnim, 64).setXY(RX + 168, by)))
+    -- 색상 섹션 구분선
+    let y = TOP + PREV_H + 34 + ANIM_H + 8
+    px.Rect(PREV_W, 1, LINE).setAnchor(0, 0).setXY(RX, y - 9)
+    -- 왼쪽 색과 오른쪽 색
+    swatchL = Swatch(36, 36, colorL).setXY(RX, y)
+    swatchR = Swatch(36, 36, colorR).setXY(RX + 44, y)
+    swatches:push(swatchL)
+    swatches:push(swatchR)
+    px.Rect(38, 38, nil).setLineColor('#d0daf5').setAnchor(0, 0).setXY(RX - 1, y - 1)
+    px.Rect(38, 38, nil).setLineColor('#4e587a').setAnchor(0, 0).setXY(RX + 43, y - 1)
+    ui.label('왼쪽', '#d0daf5').setXY(RX + 18, y + 46)
+    ui.label('오른쪽', DIM).setXY(RX + 62, y + 46)
+    ui.Button('바꾸기 X', swapColors, 84).setXY(RX + 162, y + 18)
+    hexText = ui.label('').setAnchor(0, 0.5).setXY(RX, y + 64)
+    -- RGB
+    let names = {'R', 'G', 'B'}
+    let tints = {'#e05555', '#4ec468', '#5286f5'}
+    for i = 0, 2 do
+        let sy = y + 83 + i * 19
+        ui.label(names[i], tints[i]).setAnchor(0, 0.5).setXY(RX, sy)
+        let s = Slider(150, tints[i], func(v) sliderMoved() end).setXY(RX + 14, sy - 5)
+        sliders:push(s)
+        sliderTexts:push(ui.label('0').setAnchor(1, 0.5).setXY(RX + PREV_W, sy))
+    end
+    -- 팔레트: 16색씩 네 줄, 칸은 12 × 24
+    let py = y + 144
+    px.Rect(PAL_COLS * 13 + 3, len(PALETTE) // PAL_COLS * 26 + 2, BAR_DEEP).setLineColor(LINE).setAnchor(0, 0).setXY(RX - 2, py - 2)
+    for i, c in PALETTE do
+        let s = Swatch(12, 24, c).setXY(RX + (i % PAL_COLS) * 13, py + (i // PAL_COLS) * 26)
+        s.base = true
+        swatches:push(s)
+    end
+    -- 투명과 최근 색
+    let ry = py + len(PALETTE) // PAL_COLS * 26 + 20
+    ui.label('투명과 최근 색', SEC).setAnchor(0, 0.5).setXY(RX, ry - 10)
+    swatches:push(Swatch(24, 24, nil).setXY(RX, ry))
+    for k = 1, 7 do
+        let s = Swatch(24, 24, nil).setXY(RX + k * 26, ry)
+        s.active = false
+        s.setAlpha(0.35)
+        swatches:push(s)
+        recentSwatches:push(s)
+    end
+    -- 고른 기본색의 밝기: 팔레트와 같은 열로 16칸
+    let sy = ry + 42
+    shadeText = ui.label('', SEC).setAnchor(0, 0.5).setXY(RX, sy - 10)
+    px.Rect(SHADES * 13 + 3, 28, BAR_DEEP).setLineColor(LINE).setAnchor(0, 0).setXY(RX - 2, sy - 2)
+    for k = 0, SHADES - 1 do
+        let s = Swatch(12, 24, nil).setXY(RX + k * 13, sy)
+        swatches:push(s)
+        shadeSwatches:push(s)
+    end
+    shadeMark = px.Rect(14, 26, nil).setLineColor('#ffffff').setAnchor(0, 0).hide()
+end
+
+func buildStatus()
+    px.Rect(SW, BOTTOM, BAR_DEEP).setAnchor(0, 0).setXY(0, SH - BOTTOM)
+    px.Rect(SW, 1, LINE).setAnchor(0, 0).setXY(0, SH - BOTTOM)
+    statusText = ui.label('').setAnchor(0, 0.5).setXY(8, SH - BOTTOM // 2 + 1)
+    hintText = ui.label('', DIM).setAnchor(1, 0.5).setXY(SW - 8, SH - BOTTOM // 2 + 1)
+end
+
+-- 프레임마다 ------------------------------------------------------------------------------------
+func toolHint()
+    if stroke ~= nil and stroke.kind == 'pan' then return '판을 옮기는 중' end
+    if tool == 'fill' then return '누르면 이어진 같은 색을 채운다' end
+    if tool == 'picker' then return '누른 점의 색을 집는다(오른쪽 버튼: 오른쪽 색)' end
+    if isShape(tool) then return '끌어서 그린다. Shift: 반듯하게 · 휠: 확대 · 스페이스+끌기: 옮기기' end
+    return '오른쪽 버튼: 오른쪽 색 · Alt: 색 집기 · 휠: 확대 · 스페이스+끌기: 옮기기'
+end
+
+let lastTitle, lastStatus, lastHint = '', '', ''
+
+func refreshChrome()
+    let frames = if pic.count() > 1 then ' · {pic.count()}프레임' else ''
+    let tail = '{if pic.isDirty() then ' *' else ''}  {pic.w} × {pic.h}{frames}'
+    let title = '{docName()}{tail}'
+    if title ~= lastTitle then
+        lastTitle = title
+        titleText.setText(title)
+        let name = docName()
+        while titleText.getWidth() > titleRoom and len(name) > 1 do   -- 크기 단추에 닿지 않게 이름의 끝을 줄인다
+            name = name:slice(0, len(name) - 1)
+            titleText.setText('{name}…{tail}')
+        end
+    end
+    let where = ''
+    if hoverCell ~= nil then
+        let c = pic.get(hoverCell[0], hoverCell[1])
+        where = '   ({hoverCell[0]}, {hoverCell[1]}) {c or '투명'}'
+    end
+    let status = '{TOOL_NAMES[TOOL_IDS:indexOf(tool)]}   확대 {zoom}배   프레임 {pic.cur}{where}'
+    if status ~= lastStatus then
+        lastStatus = status
+        statusText.setText(status)
+    end
+    let hint = if px.time() < toastUntil then toastText else toolHint()
+    if hint ~= lastHint then
+        lastHint = hint
+        hintText.setText(hint).setColor(if px.time() < toastUntil then ui.theme('focus') else DIM)
+    end
+    if undoButton.isEnabled() ~= pic.canUndo() then undoButton.setEnabled(pic.canUndo()) end
+    if redoButton.isEnabled() ~= pic.canRedo() then redoButton.setEnabled(pic.canRedo()) end
+end
+
+func shortcuts()
+    if px.keyDown('ctrl') then
+        if px.keyPressed('z') then
+            if px.keyDown('shift') then redo() else undo() end
+        elseif px.keyPressed('y') then
+            redo()
+        elseif px.keyPressed('s') then
+            if px.keyDown('shift') then saveAs() else save() end
+        elseif px.keyPressed('o') then
+            openWorks()
+        elseif px.keyPressed('n') then
+            newPicture()
+        elseif px.keyPressed('e') then
+            if px.keyDown('shift') then exportPng() else exportCode() end
+        end
+        return
+    end
+    for i, k in TOOL_KEYS do
+        if px.keyPressed(k) then setTool(TOOL_IDS[i]) end
+    end
+    if px.keyPressed('t') then toggleFilled() end
+    if px.keyPressed('x') then swapColors() end
+    if px.keyPressed('m') then cycleMirror() end
+    if px.keyPressed('g') then toggleGrid() end
+    if px.keyPressed('0') then fit() end
+    if px.keyPressed('n') then newFrame(false) end
+    if px.keyPressed('d') then newFrame(true) end
+    if px.keyPressed('delete') then deleteFrame() end
+    if px.keyPressed('pageup') then
+        if px.keyDown('shift') then moveFrame(-1) else goFrame(-1) end
+    end
+    if px.keyPressed('pagedown') then
+        if px.keyDown('shift') then moveFrame(1) else goFrame(1) end
+    end
+    if px.keyPressed('k') then cycleOnion() end
+    if px.keyPressed('a') then toggleAllFrames() end
+    if px.keyPressed('p') then togglePlay() end
+    if px.keyDown('left') then panBy(12, 0) end
+    if px.keyDown('right') then panBy(-12, 0) end
+    if px.keyDown('up') then panBy(0, 12) end
+    if px.keyDown('down') then panBy(0, -12) end
+end
+
+func update(dt)
+    frameDt = dt
+    let mx, my = px.mouseX(), px.mouseY()
+    pollButtons(mx, my)
+    pollWheel(mx, my)
+    if modal ~= nil then
+        if modal.onKey ~= nil then modal.onKey() end
+    elseif stroke == nil then
+        shortcuts()
+    end
+    if stroke ~= nil and isShape(stroke.kind) then preview(stroke) end    -- Shift를 누르고 떼면 바로 보인다
+    updateHover(mx, my)
+    refreshChrome()
+    stepPlay(dt)
+    if stroke == nil and pic.changes ~= autosaved then writeAutosave() end
+    if px.frame() % 15 == 0 then checkOpenRequest() end   -- 1초에 네 번
+end
+
+-- 시작 -----------------------------------------------------------------------------------------
+for i = 0, 25 do nameKeys:push(str.fromCode(97 + i)) end
+for i = 0, 9 do nameKeys:push(toStr(i)) end
+ui.setTheme({
+    clickSound = false, blipSound = false,
+    text = '#eef1fa', textDim = '#757d99',
+    panel = '#1c2136', panelLine = '#546496',
+    button = '#252b42', buttonLine = '#3d476b', shadow = '#0c0f1b',
+    buttonSelected = '#3254a4', buttonSelectedLine = '#ffd84a',
+    focus = '#ffd84a',
+})
+pic = Picture(16, 16)
+buildView()
+buildTopBar()
+buildTools()
+buildStrip()
+buildSidebar()
+buildStatus()
+pic.onDot = dotChanged
+pic.onSelect = frameSelected
+pic.onFrame = frameRedrawn
+pic.onReshape = reshaped
+pic.onAnims = animsChanged
+if not restore() then
+    pic.load(16, 16, {blank(16, 16)}, nil)
+    autosaved = pic.changes
+end
+setColorL(colorL)
+setColorR(colorR)
+showShades(colorL)                      -- 처음 왼쪽 색도 팔레트의 색이다
+setTool('pencil')
+checkOpenRequest()
+px.run(update)

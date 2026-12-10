@@ -1,0 +1,40 @@
+# sofia-host
+
+Sofia 언어의 **호스트**(Sofia 프로그램을 특정 환경에서 실행하게 해 주는 모듈)를 한 저장소에서 관리합니다.
+각 호스트는 `hosts/<id>/` 폴더 하나이고, 그 폴더가 곧 **IDE 플러그인 패키지**입니다
+(`sofia-plugin.json` + IDE 플러그인 코드 + 런타임 + 예제 + 문서 + 시험).
+`ide-core`의 호스트 보기에서 호스트를 하나씩 설치할 수 있습니다.
+
+| 호스트 | 폴더 | 설명 |
+|---|---|---|
+| pixel | `hosts/pixel/` | 2D 픽셀 게임(640x480, SDL3, CPU 렌더링) |
+| arduino | (예정) | |
+
+## 구조
+
+```
+sofia-host/
+  sofia-plugins.json      { "dir": "hosts" }: 이 저장소가 패키지 모음(컬렉션)이고 패키지는 hosts/ 안에 있다는 표시
+  hosts/
+    <id>/                 한 호스트 = 한 플러그인 패키지
+      sofia-plugin.json   패키지 매니페스트(id, name, version, main, hosts, libs)
+      ide/                IDE 플러그인: app/(메인 프로세스·화면 쪽 코드), core/(호스트 정의, 완성 목록, test/ Node 시험)
+      ...                 런타임(실행 도구, 실행 파일 빌드), 예제, 문서, 런타임 시험
+```
+
+ide-core는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만나면 `sofia-plugins.json`을 보고 `hosts/` 안의 패키지들을 찾고,
+`--plugin-dir=<이 폴더>`로 줘도 같다.
+
+## 시험
+
+| 명령(`hosts/pixel/`에서) | 시험 |
+|---|---|
+| `python tests.py` | pixel 런타임 546개 |
+| `node --test ide/core/test` | IDE 플러그인 61개 (ide-core가 Sofia 폴더에 있어야 한다; 다른 자리면 `SOFIA_IDE_CORE_DIR`) |
+| ide-pixel에서 `npm test`, `npm run selftest:installed` | IDE 자동 시험 35개(내장 / ide-core에 설치), 둘의 결과가 같아야 한다 |
+
+## 이 폴더가 놓일 수 있는 곳
+
+호스트의 코드는 자기 폴더의 위치를 추측하지 않습니다. Sofia 코어의 위치는 환경변수 `SOFIA_CORE_DIR`(IDE가 실행할 때 넣어 줌)이나
+위쪽 폴더의 `sofia-core/`에서 찾으므로, 개발 폴더(`Sofia/sofia-host/hosts/pixel`)에서도,
+설치한 폴더(`<설정 폴더>/plugins/pixel`)에서도 같은 코드가 동작합니다.

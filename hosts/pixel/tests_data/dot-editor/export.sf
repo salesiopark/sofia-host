@@ -1,0 +1,213 @@
+-- export.sf: 그림을 게임에서 쓰는 꼴로 바꾼다
+--   sfCode(pic, name): px.DotMap을 만드는 Sofia 모듈의 글(지금 프레임). 게임 폴더에 복사해 import한다
+--   pngBytes(pic): 지금 프레임의 RGBA PNG 파일의 바이트. 투명한 점은 알파 0이다. px.Image로 연다
+--   sheetBytes(pic): 모든 프레임을 이어 붙인 시트 PNG의 바이트. px.ImageSheet(경로, w, h, 프레임 수)로 연다
+--   spriteCode(pic, name): 그 시트로 px.Sprite를 만들고 애니메이션을 돌리는 모듈의 글
+import bit
+
+const SHEET_MAX = 2048                  -- pixel이 읽는 PNG의 가로·세로 끝(점)
+
+-- Sofia 모듈 ---------------------------------------------------------------------------------
+func sfCode(pic, name)
+    let ids = {=}
+    let out = {
+        '-- 도트 편집기(util/dot-editor)가 만든 점 그림 {name}, {pic.w} x {pic.h}',
+        '--   쓰는 법: 이 파일을 게임 폴더에 복사하고 import {name}. {name}.make()가 새 px.DotMap을 준다.',
+        '--   고치려면 편집기에서 works/{name}.json을 열어 고친 뒤 다시 내보낸다.',
+        'import pixel as px',
+        '',
+        'const _ = nil',
+    }
+    for i, c in pic.colors() do
+        ids[c] = 'C{i}'
+        out:push("const C{i} = '{c}'")
+    end
+    out:push('')
+    out:push('-- 부를 때마다 새 점 그림을 만든다(같은 그림을 여럿 띄울 수 있다).')
+    out:push('func make()')
+    out:push('    return px.DotMap(\{')
+    for y = 0, pic.h - 1 do
+        let cells = {}
+        for x = 0, pic.w - 1 do
+            let c = pic.get(x, y)
+            cells:push(if c == nil then '_' else ids[c])
+        end
+        out:push('        \{{cells:join(', ')}\},')
+    end
+    out:push('    \})')
+    out:push('end')
+    out:push('')
+    return out:join('\n')
+end
+
+-- 시트의 한 줄에 놓는 프레임 수. IDE가 연 시트면 그 배치(columns), 아니면 한 줄에, 넘치면 다음 줄로
+func sheetColumns(pic)
+    let most = math.max(1, SHEET_MAX // pic.w)
+    let cols = if pic.columns > 0 then pic.columns else pic.count()
+    return math.clamp(cols, 1, math.min(most, pic.count()))
+end
+
+-- 스프라이트 모듈: 시트, 새 스프라이트, 애니메이션 이름 → {time, frames}, 되풀이 수, 돌리기
+func spriteCode(pic, name)
+    let names = {}
+    for a in pic.anims do names:push("'{a.name}'") end
+    let known = if len(names) > 0 then names:join(', ') else '없음'
+    let out = {
+        '-- 도트 편집기(util/dot-editor)가 만든 스프라이트 {name}: {name}.png, {pic.w} x {pic.h} 프레임 {pic.count()}장',
+        '--   쓰는 법: 이 파일과 {name}.png를 게임 폴더의 같은 곳에 두고 import {name}.',
+        '--     let s = {name}.sprite().setXY(100, 100)     -- 새 px.Sprite(프레임 0에 멈춰 있다)',
+    }
+    if len(pic.anims) > 0 then
+        out:push('--     {name}.play(s, \'{pic.anims[0].name}\')                -- 편집기에서 정한 시간과 되풀이로 돈다')
+    end
+    out:push('--   고치려면 편집기에서 works/{name}.json을 열어 고친 뒤 다시 내보낸다.')
+    out:push('import pixel as px')
+    out:push('')
+    out:push('const FRAME_W = {pic.w}')
+    out:push('const FRAME_H = {pic.h}')
+    out:push('const COUNT = {pic.count()}')
+    out:push('const NAMES = \{{names:join(', ')}\}')
+    out:push('')
+    out:push('-- 프레임 시트. 그림은 경로마다 한 번만 읽으므로 여러 번 불러도 메모리는 한 벌이다.')
+    out:push("func sheet() return px.ImageSheet(here('{name}.png'), FRAME_W, FRAME_H, COUNT) end")
+    out:push('')
+    out:push('-- 시트의 프레임을 보이는 새 px.Sprite')
+    out:push('func sprite() return px.Sprite(sheet()) end')
+    out:push('')
+    out:push('-- 애니메이션 이름 → Sprite의 play에 넘기는 \{time = 초, frames = \{…\}\}')
+    out:push('func anim(n)')
+    for a in pic.anims do
+        out:push("    if n == '{a.name}' then return \{time = {a.time}, frames = \{{a.frames:join(', ')}\}\} end")
+    end
+    out:push('    error("{name}.anim: no animation \'\{n\}\' ({known})", 2)')
+    out:push('end')
+    out:push('')
+    out:push('-- 애니메이션의 되풀이 수(px.INF: 끝없이)')
+    out:push('func loops(n)')
+    for a in pic.anims do
+        out:push("    if n == '{a.name}' then return {if a.loops == 0 then 'px.INF' else toStr(a.loops)} end")
+    end
+    out:push('    error("{name}.loops: no animation \'\{n\}\' ({known})", 2)')
+    out:push('end')
+    out:push('')
+    out:push('-- 스프라이트 s에서 애니메이션 n을 돌린다. onEnd(s)는 다 돌았을 때 불린다(끝없이 도는 것은 부르지 않는다).')
+    out:push('func play(s, n, onEnd = nil)')
+    out:push('    let a = anim(n)')
+    out:push('    if onEnd ~= nil then a.onEnd = onEnd end')
+    out:push('    s.play(a, loops(n))')
+    out:push('    return s')
+    out:push('end')
+    out:push('')
+    return out:join('\n')
+end
+
+-- PNG ------------------------------------------------------------------------------------------
+-- 압축하지 않는 deflate(stored 블록)라 zlib 없이 바이트로 쓴다. 64 × 64 그림이면 16KB쯤이다.
+let _crcTable = nil
+
+func _crcTab()
+    if _crcTable ~= nil then return _crcTable end
+    let t = {}
+    for n = 0, 255 do
+        let c = n
+        for _ = 1, 8 do
+            if bit.band(c, 1) ~= 0 then
+                c = bit.bxor(0xedb88320, bit.shr(c, 1))
+            else
+                c = bit.shr(c, 1)
+            end
+        end
+        t:push(c)
+    end
+    _crcTable = t
+    return t
+end
+
+-- bytes[from]부터 bytes[to - 1]까지의 CRC-32(PNG의 덩이마다)
+func _crc(bytes, from, to)
+    let t = _crcTab()
+    let c = 0xffffffff
+    for i = from, to - 1 do
+        c = bit.bxor(t[bit.band(bit.bxor(c, bytes[i]), 0xff)], bit.shr(c, 8))
+    end
+    return bit.bxor(c, 0xffffffff)
+end
+
+-- 32비트 수를 큰 쪽 바이트부터
+func _u32(out, v)
+    out:push(bit.shr(v, 24))
+    out:push(bit.band(bit.shr(v, 16), 0xff))
+    out:push(bit.band(bit.shr(v, 8), 0xff))
+    out:push(bit.band(v, 0xff))
+end
+
+-- 덩이 하나: 길이, 종류, 내용, CRC(종류와 내용의)
+func _chunk(out, kind, data)
+    _u32(out, len(data))
+    let start = len(out)
+    for ch in kind do out:push(ch:code()) end
+    for v in data do out:push(v) end
+    _u32(out, _crc(out, start, len(out)))
+end
+
+func pngBytes(pic) return _png(pic.w, pic.h, pic.get) end
+
+-- 모든 프레임: 프레임 k는 (k % cols, k // cols) 칸. 남는 칸은 투명
+func sheetBytes(pic)
+    let cols = sheetColumns(pic)
+    let rows = (pic.count() + cols - 1) // cols
+    let w, h = pic.w, pic.h
+    return _png(cols * w, rows * h, func(x, y)
+        let k = (y // h) * cols + x // w
+        if k >= pic.count() then return nil end
+        return pic.getAt(k, x % w, y % h)
+    end)
+end
+
+-- w × h 그림의 PNG 바이트. get(x, y)가 점의 색('#rrggbb'이나 nil)을 준다.
+func _png(w, h, get)
+    let raw = {}                        -- 줄마다 필터 바이트(0: 그대로) 다음 점마다 R, G, B, A
+    for y = 0, h - 1 do
+        raw:push(0)
+        for x = 0, w - 1 do
+            let c = get(x, y)
+            if c == nil then
+                for _ = 1, 4 do raw:push(0) end
+            else
+                raw:push(toNum(c:slice(1, 3), 16))
+                raw:push(toNum(c:slice(3, 5), 16))
+                raw:push(toNum(c:slice(5, 7), 16))
+                raw:push(255)
+            end
+        end
+    end
+    let z = {0x78, 0x01}                -- zlib 머리: deflate, 압축 없음
+    let pos = 0
+    while true do                       -- stored 블록은 65535바이트까지
+        let n = math.min(65535, len(raw) - pos)
+        let last = pos + n >= len(raw)
+        z:push(if last then 1 else 0)
+        z:push(n % 256)
+        z:push(n // 256)
+        z:push((65535 - n) % 256)
+        z:push((65535 - n) // 256)
+        for i = pos, pos + n - 1 do z:push(raw[i]) end
+        pos += n
+        if last then break end
+    end
+    let a, b = 1, 0                     -- Adler-32
+    for v in raw do
+        a = (a + v) % 65521
+        b = (b + a) % 65521
+    end
+    _u32(z, b * 65536 + a)
+    let ihdr = {}
+    _u32(ihdr, w)
+    _u32(ihdr, h)
+    for v in {8, 6, 0, 0, 0} do ihdr:push(v) end     -- 8비트, RGBA, deflate, 필터 0, 인터레이스 없음
+    let out = {137, 80, 78, 71, 13, 10, 26, 10}
+    _chunk(out, 'IHDR', ihdr)
+    _chunk(out, 'IDAT', z)
+    _chunk(out, 'IEND', {})
+    return out
+end

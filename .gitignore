@@ -1,0 +1,6 @@
+# 이 PC에서 생기는 것
+__pycache__/
+*.pyc
+*.lnk
+.DS_Store
+Thumbs.db
