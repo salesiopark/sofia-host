@@ -6,7 +6,7 @@ Sofia 프로그램이 **픽셀 화면**(가로·세로 160~800점, 없으면 640
 
 [Releases](https://github.com/salesiopark/sofia-host/releases)에서 `pixel-<버전>-win-x64.zip`을 받는다. 빌드한 `pixel.exe`가 들어 있어서 컴파일러가 필요 없다.
 
-- **IDE에서:** sofia-ide의 플러그인 폴더(`%APPDATA%\Sofia Core IDE\plugins\`)에 풀어 `plugins\pixel`이 되게 하고, 호스트 보기에서 설치한다. 내려받아 설치하는 기능은 준비 중이다.
+- **IDE에서:** sofia-ide의 호스트 보기에서 Pixel의 **내려받아 설치**를 누르고 다시 시작한다. 손으로 하려면 zip을 플러그인 폴더(`%APPDATA%\Sofia Core IDE\plugins\`)에 풀어 `plugins\pixel`이 되게 하고 호스트 보기에서 설치한다.
 - **명령 줄에서:** [sofia-script 릴리스](https://github.com/salesiopark/sofia-script/releases)를 푼 폴더 안에 풀어 `pixel\`이 그 폴더 바로 아래에 오게 한다. 그러면 sofia-script 릴리스에 든 Python과 컴파일러를 쓴다:
 
   ```

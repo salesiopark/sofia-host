@@ -3,7 +3,7 @@
 Sofia 언어의 **호스트**(Sofia 프로그램을 특정 환경에서 실행하게 해 주는 모듈)를 한 저장소에서 관리합니다.
 각 호스트는 `hosts/<id>/` 폴더 하나이고, 그 폴더가 곧 **IDE 플러그인 패키지**입니다
 (`sofia-plugin.json` + IDE 플러그인 코드 + 런타임 + 예제 + 문서 + 시험).
-`sofia-ide`의 호스트 보기에서 호스트를 하나씩 설치할 수 있습니다.
+`sofia-ide`의 호스트 보기는 이 저장소의 [`catalog.json`](catalog.json)을 읽어 받을 수 있는 호스트를 보이고, 사용자가 고른 것을 릴리스에서 내려받아 설치합니다.
 
 | 호스트 | 폴더 | 설명 |
 |---|---|---|
@@ -50,7 +50,7 @@ sofia-ide는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만
 |---|---|
 | `<id>-<버전>-win-x64.zip` | 플러그인 패키지 하나. 맨 위 폴더가 `<id>/`이고, 빌드한 런타임(`build/`)과 라이선스가 들어 있다. 시험·C 소스·설계 노트는 뺐다 |
 | `SHA256SUMS.txt` | zip의 SHA-256 |
-| [`catalog.json`](catalog.json) (이 저장소) | 받을 수 있는 패키지 목록: `id`, `name`, `version`, `description`, `platform`, `requires`(빌드하고 시험한 sofia-script 버전), `url`, `sha256`, `size`. sofia-ide가 이 파일을 읽어 호스트 보기에 보이고 받는다(준비 중) |
+| [`catalog.json`](catalog.json) (이 저장소) | 받을 수 있는 패키지 목록: `id`, `name`, `version`, `description`, `platform`, `requires`(빌드하고 시험한 sofia-script 버전), `url`, `sha256`, `size`. sofia-ide가 이 파일을 읽어 호스트 보기에 보이고 받는다. `url`은 이 저장소의 `releases/download/` 아래여야 하고, 받은 파일은 `size`와 `sha256`으로 확인하며, zip 안에는 `id` 이름의 폴더 하나만 있어야 한다. 이 파일을 main에 올리면 IDE에 바로 보인다 |
 
 만들기: `python tools/make_release.py <id>` → `dist/`에 zip과 `SHA256SUMS.txt`, `catalog.json`의 그 항목을 고친다.
 - 무엇을 뺄지와 빌드 명령은 호스트의 `release.json`에 있다.
