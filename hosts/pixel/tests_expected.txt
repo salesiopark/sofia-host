@@ -29,7 +29,7 @@ effects: wave over the values (getX stays, getGlobalXY moves), its rounds, onEnd
 a flash alone keeps the frames going, to its end	16 160x160 b3b63e12 | 
 a blink alone keeps the frames going, to its end	10 160x160 b3b63e12 | 
 a wave alone keeps the frames going, to its end	30 160x160 b3b63e12 | 
-the status layer (--overlay)	3 160x160 172179c1 | 
+the status layer (--overlay)	3 160x160 d87684a7 | 
 import pixel without as	0 160x160 a1af30ee | 160
 anchors: every kind, turned, scaled, flipped, in a turned group, a wave, a circle about a far point, values, getGlobalXY, kept on a wrong argument	60 160x160 21a6d6d1 | 0 0 0.5 1 0 / 10,10 20,15 0,0 60,25 / 83.5,15 20,150 8 / false main.sf:41: argument 2 of Rect.setAnchor must not be nan or math.HUGE (got inf) / 0.5 0.5 -1.5
 example 01-hello	240 480x320 109e3ee6 | 
@@ -61,7 +61,7 @@ a PNG of 2048 points a side, its last points through an ImageRegion	0 160x160 73
 an onEnd's new object goes to its Sprite's layer or scene; ImageRegion is an Image, Sprite is not; a removed Sprite: play checks, starts nothing, init again keeps it off; getFrame before super.init	10 160x160 aa9f3c2e | true true true false true false false true 0 0 false / scene ui
 a Sprite's one round alone keeps the frames going, to its end; its sheet in no variable	15 160x160 2cb2d179 | 
 a paused Sprite alone does not keep the frames going	3 160x160 9afef353 | 
-sprites on the status layer: one picture for a sheet, its sprites, an Image and an ImageRegion of it	3 160x160 8b57809b | 
+sprites on the status layer: one picture for a sheet, its sprites, an Image and an ImageRegion of it	3 160x160 4be8de67 | 
 Group clips: a list scrolling in a window, a turning porthole, a clip in a flipped clip, a wave, a bar filled by its clip	30 160x160 e905d0c1 | 
 example 24-sprites	100 480x320 6fac9625 | 
 fonts: galmuri, basic at 12, Galmuri11.ttf at 16 and 12, a wrapped paragraph spaced 2, lines spaced -2, turned at 24, symbols and a missing glyph, a text set again	1 240x160 dbb4e696 | 120 62 53 14
@@ -71,7 +71,7 @@ example 39-ui-kit	240 480x320 f02e631a |
 util dot-editor	50 800x720 bf26e471 | @@SOFIA_IDE_CLIPBOARD_FILE exports/hero.sf
 util dot-editor frames	53 800x720 9f5bbd42 | @@SOFIA_IDE_EXPORT_PNG exports/walker.png / @@SOFIA_IDE_EXPORT_PNG exports/walker.png / @@SOFIA_IDE_CLIPBOARD_FILE exports/walker.sf
 physics: a pile of turning boxes and balls, a turning oneWay kinematic platform, a sensor	150 240x240 4f20493b | 
-physics: the body outlines on the status layer (--overlay)	150 240x240 2c325e83 | 
+physics: the body outlines on the status layer (--overlay)	150 240x240 994981a7 | 
 example 29-physics	240 480x320 c5ce1e54 | 
 example 31-quake-tower	700 480x320 5bb08712 | 
 stage 3 lights, normal maps, soft/hard shadows, specular and emissive	1 160x160 69dfb3c4 | 
@@ -82,4 +82,4 @@ stage 3 pixel.goto dual-lit scene transition	10 160x160 218d21dd |
 stage 3 hard shadow of a wide wall right by the light reaches the light's edge	1 160x160 300a1a05 | 
 stage 3 a light on an occluder's edge or vertex casts its shadow	1 160x160 51365a6f | 
 stage 3 tint-0 occluder, light in an add group with alpha, lights under a clip to nothing	1 160x160 f4608ce4 | 
-hit polygon: the outlines on the status layer (--overlay): a hexagon body, a triangle, a flipped one in a turned group	60 240x240 eaabebc3 | false false false
+hit polygon: the outlines on the status layer (--overlay): a hexagon body, a triangle, a flipped one in a turned group	60 240x240 138449d2 | false false false
