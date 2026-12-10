@@ -2,7 +2,7 @@
 //
 // What the pixel host adds to the core's rules (the import and config.sf that make a program a game, the runner that wins, the plan
 // of its tool) and its runs: a stand-in host, and the real pixel.exe (headless). The core's own rules and runs are in
-// ide-core/core/test/runcore.test.js. A run whose program is not built is skipped.
+// sofia-ide/core/test/runcore.test.js. A run whose program is not built is skipped.
 'use strict';
 
 const test = require('node:test');

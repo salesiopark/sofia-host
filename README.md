@@ -3,7 +3,7 @@
 Sofia 언어의 **호스트**(Sofia 프로그램을 특정 환경에서 실행하게 해 주는 모듈)를 한 저장소에서 관리합니다.
 각 호스트는 `hosts/<id>/` 폴더 하나이고, 그 폴더가 곧 **IDE 플러그인 패키지**입니다
 (`sofia-plugin.json` + IDE 플러그인 코드 + 런타임 + 예제 + 문서 + 시험).
-`ide-core`의 호스트 보기에서 호스트를 하나씩 설치할 수 있습니다.
+`sofia-ide`의 호스트 보기에서 호스트를 하나씩 설치할 수 있습니다.
 
 | 호스트 | 폴더 | 설명 |
 |---|---|---|
@@ -23,9 +23,9 @@ sofia-host/
 ```
 
 호스트는 언어 저장소 [sofia-script](https://github.com/salesiopark/sofia-script)를 씁니다. 개발할 때는 두 저장소를 같은 폴더에 나란히 둡니다
-(`Sofia/sofia-script`, `Sofia/sofia-host`, 그리고 IDE `Sofia/ide-core`).
+(`Sofia/sofia-script`, `Sofia/sofia-host`, 그리고 IDE `Sofia/sofia-ide`).
 
-ide-core는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만나면 `sofia-plugins.json`을 보고 `hosts/` 안의 패키지들을 찾고,
+sofia-ide는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만나면 `sofia-plugins.json`을 보고 `hosts/` 안의 패키지들을 찾고,
 `--plugin-dir=<이 폴더>`로 줘도 같다.
 
 ## 시험
@@ -33,8 +33,8 @@ ide-core는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만�
 | 명령(`hosts/pixel/`에서) | 시험 |
 |---|---|
 | `python tests.py` | pixel 런타임 546개 |
-| `node --test ide/core/test` | IDE 플러그인 61개 (ide-core가 Sofia 폴더에 있어야 한다; 다른 자리면 `SOFIA_IDE_CORE_DIR`) |
-| ide-pixel에서 `npm test`, `npm run selftest:installed` | IDE 자동 시험 35개(내장 / ide-core에 설치), 둘의 결과가 같아야 한다 |
+| `node --test ide/core/test` | IDE 플러그인 61개 (sofia-ide가 Sofia 폴더에 있어야 한다; 다른 자리면 `SOFIA_IDE_DIR`) |
+| ide-pixel에서 `npm test`, `npm run selftest:installed` | IDE 자동 시험 35개(내장 / sofia-ide에 설치), 둘의 결과가 같아야 한다 |
 
 ## 이 폴더가 놓일 수 있는 곳
 
@@ -50,7 +50,7 @@ ide-core는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만�
 |---|---|
 | `<id>-<버전>-win-x64.zip` | 플러그인 패키지 하나. 맨 위 폴더가 `<id>/`이고, 빌드한 런타임(`build/`)과 라이선스가 들어 있다. 시험·C 소스·설계 노트는 뺐다 |
 | `SHA256SUMS.txt` | zip의 SHA-256 |
-| [`catalog.json`](catalog.json) (이 저장소) | 받을 수 있는 패키지 목록: `id`, `name`, `version`, `description`, `platform`, `requires`(빌드하고 시험한 sofia-script 버전), `url`, `sha256`, `size`. ide-core가 이 파일을 읽어 호스트 보기에 보이고 받는다(준비 중) |
+| [`catalog.json`](catalog.json) (이 저장소) | 받을 수 있는 패키지 목록: `id`, `name`, `version`, `description`, `platform`, `requires`(빌드하고 시험한 sofia-script 버전), `url`, `sha256`, `size`. sofia-ide가 이 파일을 읽어 호스트 보기에 보이고 받는다(준비 중) |
 
 만들기: `python tools/make_release.py <id>` → `dist/`에 zip과 `SHA256SUMS.txt`, `catalog.json`의 그 항목을 고친다.
 - 무엇을 뺄지와 빌드 명령은 호스트의 `release.json`에 있다.

@@ -1,6 +1,6 @@
 'use strict';
 // The pixel host in the host registry of the run core: it is registered by the pixel IDE (registerPixel), and found, chosen and laid
-// out like any host. The registry's own rules, with stand-in hosts and no pixel, are the core's (ide-core/core/test/hosts.test.js).
+// out like any host. The registry's own rules, with stand-in hosts and no pixel, are the core's (sofia-ide/core/test/hosts.test.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');

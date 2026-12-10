@@ -1,6 +1,6 @@
 'use strict';
 // The page parts the pixel plugin brings (app/pixel-plugin.js web): the files exist, load in an order that works, and the core's
-// index.html (ide-core) has the marks they are put into. The rules of the guard itself are the core's (ide-core/core/test/plugin-web.test.js).
+// index.html (sofia-ide) has the marks they are put into. The rules of the guard itself are the core's (sofia-ide/core/test/plugin-web.test.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');

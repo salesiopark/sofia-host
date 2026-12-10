@@ -6,7 +6,7 @@ Sofia 프로그램이 **픽셀 화면**(가로·세로 160~800점, 없으면 640
 
 [Releases](https://github.com/salesiopark/sofia-host/releases)에서 `pixel-<버전>-win-x64.zip`을 받는다. 빌드한 `pixel.exe`가 들어 있어서 컴파일러가 필요 없다.
 
-- **IDE에서:** ide-core의 플러그인 폴더(`%APPDATA%\Sofia Core IDE\plugins\`)에 풀어 `plugins\pixel`이 되게 하고, 호스트 보기에서 설치한다. 내려받아 설치하는 기능은 준비 중이다.
+- **IDE에서:** sofia-ide의 플러그인 폴더(`%APPDATA%\Sofia Core IDE\plugins\`)에 풀어 `plugins\pixel`이 되게 하고, 호스트 보기에서 설치한다. 내려받아 설치하는 기능은 준비 중이다.
 - **명령 줄에서:** [sofia-script 릴리스](https://github.com/salesiopark/sofia-script/releases)를 푼 폴더 안에 풀어 `pixel\`이 그 폴더 바로 아래에 오게 한다. 그러면 sofia-script 릴리스에 든 Python과 컴파일러를 쓴다:
 
   ```
@@ -36,7 +36,7 @@ Sofia 프로그램이 **픽셀 화면**(가로·세로 160~800점, 없으면 640
 | `release.json` | 릴리스 zip에서 뺄 것과 빌드 명령(`../../tools/make_release.py`가 읽는다) |
 | `build.py` | `sofia-host/hosts/pixel/build/pixel.exe`와 `SDL3.dll` 빌드. SDL3 MinGW 패키지는 처음 한 번 `.sdl3/`에, Box2D 소스는 `.box2d/`에 내려받아(둘 다 SHA-256 확인) Box2D는 정적 라이브러리로 컴파일해 둔다. 갈무리 글꼴의 라이선스 `fonts/Galmuri-OFL.txt`와 Box2D·SDL3의 라이선스를 `pixel.exe` 옆에 복사한다 |
 | `tests.py`, `tests_expected.txt` | 시험 (창 없는 모드의 프레임 CRC, 오류 메시지, PNG 읽기, 물리) |
-| `sofia-plugin.json`, `ide/` | 이 폴더를 **IDE 플러그인 패키지**로 만든다: `ide/app/`(메인 프로세스의 플러그인 `pixel-plugin.js`, 화면 쪽 `pixel-renderer.js`·`pixel.css`, 도트·Shape·복합개체 편집기, PNG 읽기·쓰기, IDE 자동 시험 `selftest.js`), `ide/core/`(실행 코어에 올리는 호스트 정의 `hosts/pixel.js`, 완성 목록 `pixelapi.js`, Node 시험 `test/`). ide-core의 호스트 보기에서 설치하거나 ide-pixel 제품이 내장한다. 자세한 것은 [ide-pixel의 README](../../../ide-pixel/README.md) |
+| `sofia-plugin.json`, `ide/` | 이 폴더를 **IDE 플러그인 패키지**로 만든다: `ide/app/`(메인 프로세스의 플러그인 `pixel-plugin.js`, 화면 쪽 `pixel-renderer.js`·`pixel.css`, 도트·Shape·복합개체 편집기, PNG 읽기·쓰기, IDE 자동 시험 `selftest.js`), `ide/core/`(실행 코어에 올리는 호스트 정의 `hosts/pixel.js`, 완성 목록 `pixelapi.js`, Node 시험 `test/`). sofia-ide의 호스트 보기에서 설치하거나 ide-pixel 제품이 내장한다. 자세한 것은 [ide-pixel의 README](../../../ide-pixel/README.md) |
 
 ## 쓰는 법
 
@@ -44,7 +44,7 @@ Sofia 프로그램이 **픽셀 화면**(가로·세로 160~800점, 없으면 640
 python sofia-host/hosts/pixel/build.py                                 # 한 번 (C 소스를 고친 뒤에도)
 python sofia-host/hosts/pixel/pixel.py sofia-host/hosts/pixel/examples/pixel-ex/02-breakout/main.sf
 python sofia-host/hosts/pixel/tests.py
-(cd sofia-host/hosts/pixel && node --test ide/core/test)                # IDE 플러그인의 시험 (ide-core가 Sofia 폴더에 있어야 한다)
+(cd sofia-host/hosts/pixel && node --test ide/core/test)                # IDE 플러그인의 시험 (sofia-ide가 Sofia 폴더에 있어야 한다)
 ```
 
 **이 폴더가 놓인 자리를 추측하지 않는다.** `pixel.py`·`build.py`·`tests.py`는 Sofia 코어를 환경변수 `SOFIA_SCRIPT_DIR`(IDE가 실행할 때 넣어 준다)에서, 없으면 위쪽 폴더의 `sofia-script/`에서 찾고, `pixel.exe`는 이 폴더의 `build/`에 둔다(옛 한 폴더 배치 `<Sofia>/2-c/hosts/pixel`만 예외로 `2-c/build/`). 그래서 `Sofia/sofia-host/hosts/pixel`에서도, 설치한 플러그인 폴더에서도 같은 코드가 돈다.

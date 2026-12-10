@@ -1,10 +1,10 @@
-// The pixel part of the IDE's main process, as the plugin of the pixel IDE (main.js gives it to ide-core's startIde): what only the pixel IDE has.
+// The pixel part of the IDE's main process, as the plugin of the pixel IDE (main.js gives it to sofia-ide's startIde): what only the pixel IDE has.
 // It gives the host (core/hosts/pixel.js), the files of the dot, shape and composite editors, the picture and sound
 // readers, the pixel module for completion, the Pixel game project, the pixel examples and the pixel.ui library.
 //
-//   const plugin = createPixelPlugin(ctx)          ctx, what ide-core's ide-main.js lends to it (all lazy: nothing is read at creation):
+//   const plugin = createPixelPlugin(ctx)          ctx, what sofia-ide's ide-main.js lends to it (all lazy: nothing is read at creation):
 //     ctx.app / ctx.dialog        Electron's
-//     ctx.core                    the run core (ide-core's runcore.js) the IDE runs on: the one module, whatever folder this plugin lies in
+//     ctx.core                    the run core (sofia-ide's runcore.js) the IDE runs on: the one module, whatever folder this plugin lies in
 //     ctx.window()                the IDE window
 //     ctx.settings()              the settings (settings.json)
 //     ctx.folder()                the folder the page has open

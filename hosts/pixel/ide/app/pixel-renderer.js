@@ -2,7 +2,7 @@
 // Its main-process side is pixel-plugin.js. It gives the picture and sound tabs, the Shape, dot and composite-object
 // editors, the 도구 and Lib menus, the Game project kind, the notice of a running game, and the pixel module for completion.
 // renderer.js calls setup(ide) once, before the page starts; `ide` is what the page lends (renderer.js, "the plugins").
-// (In the split into ide-core and ide-pixel this file is the page start of ide-pixel.)
+// (In the split into sofia-ide and ide-pixel this file is the page start of ide-pixel.)
 /* global window, document, navigator, SofiaShapeEditor, SofiaDotEditor, SofiaCompEditor, URL, Image, Audio */
 'use strict';
 

@@ -1,5 +1,5 @@
-// Tests of the completion of the pixel module (ide-core's app/sofia-complete.js with core/pixelapi.js):  node --test ide/core/test   (from sofia-host/hosts/pixel)
-// The standard library's completion is the core's (ide-core/core/test/complete.test.js); pixel comes from this
+// Tests of the completion of the pixel module (sofia-ide's app/sofia-complete.js with core/pixelapi.js):  node --test ide/core/test   (from sofia-host/hosts/pixel)
+// The standard library's completion is the core's (sofia-ide/core/test/complete.test.js); pixel comes from this
 // Sofia folder's sofia-host/hosts/pixel/build/pixel.exe (its tests are skipped when it is not built) and sofia-host/hosts/pixel/docs/pixel모듈-명세.md.
 'use strict';
 

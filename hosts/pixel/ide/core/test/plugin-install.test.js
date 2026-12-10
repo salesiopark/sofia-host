@@ -20,7 +20,7 @@ const ctxOf = (over = {}) => Object.assign({
   settings: () => ({}), folder: () => null, testing: () => true, startRun: async () => ({ error: 'not in this test' }),
 }, over);
 
-test('ide-core finds the pixel host as a plugin package, as itself and in its repository (a collection), with what its manifest says', () => {
+test('sofia-ide finds the pixel host as a plugin package, as itself and in its repository (a collection), with what its manifest says', () => {
   for (const root of [HOST_ROOT, COLLECTION]) {
     const found = cat.discover([root]);
     assert.deepStrictEqual(found.problems.filter((p) => p.dir === HOST_ROOT), [], 'the manifest of the pixel host has a fault');
