@@ -22,6 +22,9 @@ sofia-host/
       ...                 런타임(실행 도구, 실행 파일 빌드), 예제, 문서, 런타임 시험
 ```
 
+호스트는 언어 저장소 [sofia-script](https://github.com/salesiopark/sofia-script)를 씁니다. 개발할 때는 두 저장소를 같은 폴더에 나란히 둡니다
+(`Sofia/sofia-script`, `Sofia/sofia-host`, 그리고 IDE `Sofia/ide-core`).
+
 ide-core는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만나면 `sofia-plugins.json`을 보고 `hosts/` 안의 패키지들을 찾고,
 `--plugin-dir=<이 폴더>`로 줘도 같다.
 
@@ -38,3 +41,14 @@ ide-core는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만�
 호스트의 코드는 자기 폴더의 위치를 추측하지 않습니다. Sofia 코어의 위치는 환경변수 `SOFIA_SCRIPT_DIR`(IDE가 실행할 때 넣어 줌)이나
 위쪽 폴더의 `sofia-script/`에서 찾으므로, 개발 폴더(`Sofia/sofia-host/hosts/pixel`)에서도,
 설치한 폴더(`<설정 폴더>/plugins/pixel`)에서도 같은 코드가 동작합니다.
+
+## 라이선스
+
+[MIT](LICENSE). 함께 든 제3자 파일은 각자의 라이선스를 따릅니다.
+
+| 파일 | 출처 | 라이선스 |
+|---|---|---|
+| `hosts/pixel/dr_mp3.h` | dr_libs (David Reid) | 퍼블릭 도메인 또는 MIT-0 (파일 끝) |
+| `hosts/pixel/stb_truetype.h` | stb (Sean Barrett) | MIT 또는 퍼블릭 도메인 (파일 끝) |
+| `hosts/pixel/px_galmuri.c`, 시험·예제의 `galmuri*.ttf` | [Galmuri](https://github.com/quiple/galmuri) 글꼴 (이민서) | SIL OFL 1.1 (`hosts/pixel/fonts/Galmuri-OFL.txt`, 각 폴더의 OFL 파일) |
+| SDL3, Box2D | 빌드할 때 `build.py`가 공식 릴리스를 받아 SHA-256을 확인함 (저장소에는 없음) | zlib, MIT |
