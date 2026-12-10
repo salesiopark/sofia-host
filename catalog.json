@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "packages": [
+    {
+      "id": "pixel",
+      "name": "Pixel",
+      "version": "0.1.0",
+      "description": "SofiaScript의 2D 픽셀 게임 호스트: 게임 창에서 실행하고, 도트·Shape·복합개체 편집기와 pixel 예제를 더한다",
+      "platform": "win-x64",
+      "requires": {
+        "sofia-script": "1.0.0"
+      },
+      "url": "https://github.com/salesiopark/sofia-host/releases/download/pixel-v0.1.0/pixel-0.1.0-win-x64.zip",
+      "sha256": "28bf226b68c9c84cc00fce5ca9da77475b59030f038a7e9535456aaf043b4616",
+      "size": 6540105
+    }
+  ]
+}
