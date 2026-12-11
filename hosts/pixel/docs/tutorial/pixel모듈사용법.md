@@ -19,7 +19,7 @@ const BACKGROUND = '#142037'
 
 `WIDTH`와 `HEIGHT`는 게임 안에서 쓰는 해상도다. `SCALE`은 처음 뜨는 창의 배율이므로, 창을 세 배 키워도 게임의 오른쪽 끝 좌표는 319다. 예제의 `import pixel as px`는 호스트 모듈을 `px`라는 이름으로 쓰겠다는 뜻이다.
 
-**실행.** Sofia IDE에서 `픽셀연습/main.sf`를 열고 F5를 누른다. 터미널에서는 `Sofia` 폴더에서 다음 명령을 실행한다. 소스 체크아웃에 `sofia-host/hosts/pixel/build/pixel.exe`가 아직 없다면 먼저 `python sofia-host/hosts/pixel/build.py`로 빌드한다. 창은 Esc로 닫는다. [IDE 사용법](../../../ide-pixel/README.md) · [Pixel 호스트 빌드와 실행](../../README.md)
+**실행.** Sofia IDE에서 `픽셀연습/main.sf`를 열고 F5를 누른다. 터미널에서는 `Sofia` 폴더에서 다음 명령을 실행한다. 소스 체크아웃에 `sofia-host/hosts/pixel/build/pixel.exe`가 아직 없다면 먼저 `python sofia-host/hosts/pixel/build.py`로 빌드한다. 창은 Esc로 닫는다. [IDE 사용법](../ide/IDE.md) · [Pixel 호스트 빌드와 실행](../../README.md)
 
 ```powershell
 python sofia-host/hosts/pixel/pixel.py 픽셀연습/main.sf

@@ -36,7 +36,7 @@ Sofia 프로그램이 **픽셀 화면**(가로·세로 160~800점, 없으면 640
 | `release.json` | 릴리스 zip에서 뺄 것과 빌드 명령(`../../tools/make_release.py`가 읽는다) |
 | `build.py` | `sofia-host/hosts/pixel/build/pixel.exe`와 `SDL3.dll` 빌드. SDL3 MinGW 패키지는 처음 한 번 `.sdl3/`에, Box2D 소스는 `.box2d/`에 내려받아(둘 다 SHA-256 확인) Box2D는 정적 라이브러리로 컴파일해 둔다. 갈무리 글꼴의 라이선스 `fonts/Galmuri-OFL.txt`와 Box2D·SDL3의 라이선스를 `pixel.exe` 옆에 복사한다 |
 | `tests.py`, `tests_expected.txt` | 시험 (창 없는 모드의 프레임 CRC, 오류 메시지, PNG 읽기, 물리) |
-| `sofia-plugin.json`, `ide/` | 이 폴더를 **IDE 플러그인 패키지**로 만든다: `ide/app/`(메인 프로세스의 플러그인 `pixel-plugin.js`, 화면 쪽 `pixel-renderer.js`·`pixel.css`, 도트·Shape·복합개체 편집기, PNG 읽기·쓰기, IDE 자동 시험 `selftest.js`), `ide/core/`(실행 코어에 올리는 호스트 정의 `hosts/pixel.js`, 완성 목록 `pixelapi.js`, Node 시험 `test/`). sofia-ide의 호스트 보기에서 설치하거나 ide-pixel 제품이 내장한다. 자세한 것은 [ide-pixel의 README](../../../ide-pixel/README.md) |
+| `sofia-plugin.json`, `ide/` | 이 폴더를 **IDE 플러그인 패키지**로 만든다: `ide/app/`(메인 프로세스의 플러그인 `pixel-plugin.js`, 화면 쪽 `pixel-renderer.js`·`pixel.css`, 도트·Shape·복합개체 편집기, PNG 읽기·쓰기, IDE 자동 시험 `selftest.js`), `ide/tools/selftest.js`(그 시험을 sofia-ide에 설치한 상태로 돌리는 시작 파일), `ide/core/`(실행 코어에 올리는 호스트 정의 `hosts/pixel.js`, 완성 목록 `pixelapi.js`, Node 시험 `test/`). sofia-ide의 호스트 보기에서 설치한다. 화면·키·편집기·시험은 [IDE 기능 안내](docs/ide/IDE.md), 그 계획 문서도 `docs/ide/`에 있다 |
 
 ## 쓰는 법
 

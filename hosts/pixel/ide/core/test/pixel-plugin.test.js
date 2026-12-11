@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { createPixelPlugin, gameProjectFiles } = require('../../app/pixel-plugin.js');
 const core = require('../hosts/pixel.js').registerPixel(require('./_sofia.js').fromCore('core/runcore.js'));   // (the run core knows pixel only when it is registered)
@@ -15,7 +16,7 @@ const SOFIA = require('./_sofia.js').SOFIA;
 function plugin(overrides = {}) {
   return createPixelPlugin(Object.assign({
     core,
-    app: { getPath: () => path.join(SOFIA, 'ide-pixel', 'measure') },
+    app: { getPath: () => path.join(os.tmpdir(), 'sofia-pixel-plugin-test') },
     dialog: {},
     sofiaRoot: SOFIA,
     bundled: () => SOFIA,

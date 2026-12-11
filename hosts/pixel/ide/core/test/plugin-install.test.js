@@ -1,6 +1,6 @@
 'use strict';
 // The pixel host is a plugin package (sofia-plugin.json): the core IDE finds it, and when the user installs it, loads it through
-// plugin-catalog.js. The plugin it makes this way must be the one the product (ide-pixel's main.js) has: the same run core (one module,
+// plugin-catalog.js. The plugin it makes this way must be the one the IDE's checks run with (ide/tools/selftest.js): the same run core (one module,
 // not a copy under another spelling of its path), so that the host the plugin brings is the host the core runs.
 // This file does NOT register the pixel host itself (registerPixel): the catalog does, as the core IDE does at its start.
 const test = require('node:test');

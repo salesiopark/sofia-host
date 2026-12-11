@@ -34,7 +34,7 @@ sofia-ide는 저장소 이름을 모른다. Sofia 폴더에서 이 폴더를 만
 |---|---|
 | `python tests.py` | pixel 런타임 546개 |
 | `node --test ide/core/test` | IDE 플러그인 61개 (sofia-ide가 Sofia 폴더에 있어야 한다; 다른 자리면 `SOFIA_IDE_DIR`) |
-| ide-pixel에서 `npm test`, `npm run selftest:installed` | IDE 자동 시험 35개(내장 / sofia-ide에 설치), 둘의 결과가 같아야 한다 |
+| `node ../../../sofia-ide/node_modules/electron/cli.js ide/tools/selftest.js --selftest` | IDE 자동 시험 35개: 플러그인 없는 sofia-ide에 pixel을 설치한 상태로(창은 보이지 않는다) |
 
 ## 이 폴더가 놓일 수 있는 곳
 
