@@ -23,7 +23,7 @@
       "requires": {
         "sofia-script": "1.0.1"
       },
-      "url": "https://github.com/salesiopark/sofia-host-arduino/releases/download/rp2040-v0.2.0/rp2040-0.2.0-win-x64.zip",
+      "url": "https://github.com/salesiopark/sofia-host-mcu/releases/download/rp2040-v0.2.0/rp2040-0.2.0-win-x64.zip",
       "sha256": "5651768d1a8bf65c8f3f6a78152e6e02badb132886eebec0682006202ea2f6c1",
       "size": 608211
     }
