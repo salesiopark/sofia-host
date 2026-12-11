@@ -1,4 +1,0 @@
-class rp2040.Adc parent= fields= methods=close:func(),init:func(i),read:func()
-class rp2040.Pin parent= fields= methods=close:func(),getMode:func(),init:func(i|ib),onChange:func(|f),read:func(),setMode:func(i|b),toggle:func(),write:func(b)
-class rp2040.Pwm parent= fields= methods=close:func(),getDuty:func(),getFreq:func(),init:func(i|n),setDuty:func(n),setFreq:func(n)
-module rp2040 IN:num,IN_PULL_DOWN:num,IN_PULL_UP:num,OUT:num,led:func(b),memUsed:func(),micros:func(),millis:func(),poll:func(),sleep:func(n),tempC:func()

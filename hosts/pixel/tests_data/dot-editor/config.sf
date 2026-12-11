@@ -1,6 +1,0 @@
--- dot-editor: 화면 설정
-const HOST = 'pixel'
-const WIDTH = 800
-const HEIGHT = 720
-const TITLE = '도트 편집기 (DotMap · Sprite)'
-const BACKGROUND = '#10131f'

@@ -1,7 +1,0 @@
--- 59-core-breaker: 물리 건물 철거 × 뱀서류 액션 로그라이트 (800x480)
-const HOST = 'pixel'
-const WIDTH = 800
-const HEIGHT = 480
-const TITLE = '59 Core Breaker'
-const FPS = 60
-const BACKGROUND = '#0b1020'

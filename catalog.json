@@ -10,7 +10,7 @@
       "requires": {
         "sofia-script": "1.0.0"
       },
-      "url": "https://github.com/salesiopark/sofia-host/releases/download/pixel-v0.1.0/pixel-0.1.0-win-x64.zip",
+      "url": "https://github.com/salesiopark/sofia-host-pixel/releases/download/pixel-v0.1.0/pixel-0.1.0-win-x64.zip",
       "sha256": "28bf226b68c9c84cc00fce5ca9da77475b59030f038a7e9535456aaf043b4616",
       "size": 6540105
     },
@@ -23,9 +23,9 @@
       "requires": {
         "sofia-script": "1.0.1"
       },
-      "url": "https://github.com/salesiopark/sofia-host/releases/download/rp2040-v0.2.0/rp2040-0.2.0-win-x64.zip",
-      "sha256": "df156d24ba5344be4d42910b6d0895dd6f498e84fef0ac8f2e2e000cc665d40d",
-      "size": 608036
+      "url": "https://github.com/salesiopark/sofia-host-arduino/releases/download/rp2040-v0.2.0/rp2040-0.2.0-win-x64.zip",
+      "sha256": "5651768d1a8bf65c8f3f6a78152e6e02badb132886eebec0682006202ea2f6c1",
+      "size": 608211
     }
   ]
 }
