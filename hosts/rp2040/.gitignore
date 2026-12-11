@@ -1,0 +1,10 @@
+# Build intermediates (rebuilt by build.py)
+build/*
+!build/sofia-rp2040.uf2
+examples/*/build/
+__pycache__/
+*.pyc
+*.o
+*.a
+*.tmp
+*.sfc

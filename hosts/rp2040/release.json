@@ -1,0 +1,10 @@
+{
+  "platform": "win-x64",
+  "build": ["build.py"],
+  "exclude": [
+    "release.json", ".gitignore",
+    "tests.py", "doc/", "discussion/",
+    "firmware/", "build/uf2-*",
+    "build.py", "*.c", "*.h"
+  ]
+}

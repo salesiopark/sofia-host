@@ -1,0 +1,13 @@
+import rp2040 as rp
+
+let pwm = rp.Pwm(16, 1000)
+print("PWM fade on GPIO 16 at", pwm.getFreq(), "Hz")
+for step = 0, 10 do
+    let d = step / 10
+    pwm.setDuty(d)
+    print("duty =", pwm.getDuty())
+    rp.sleep(20)
+end
+pwm.setDuty(0)
+pwm.close()
+print("PWM fade complete")

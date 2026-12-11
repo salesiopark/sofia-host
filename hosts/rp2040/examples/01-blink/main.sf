@@ -1,0 +1,12 @@
+import rp2040 as rp
+
+print("Sofia RP2040 Blink started! mem =", rp.memUsed())
+for i = 1, 5 do
+    rp.led(true)
+    print("LED ON ", i, "t =", rp.millis())
+    rp.sleep(100)
+    rp.led(false)
+    print("LED OFF", i, "t =", rp.millis())
+    rp.sleep(100)
+end
+print("Blink finished!")

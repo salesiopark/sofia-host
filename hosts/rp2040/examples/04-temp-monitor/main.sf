@@ -1,0 +1,16 @@
+import rp2040 as rp
+
+func readAvg(adc, n)
+    let sum = 0
+    for _ = 1, n do sum += adc.read() end
+    return sum / n
+end
+
+let adc = rp.Adc(26)
+for _ = 1, 3 do
+    let r = readAvg(adc, 4)
+    let volt = r * 4095 * 3.3 / 4096
+    print("tempC =", rp.tempC(), "ADC26 =", r, "V =", volt, "mem =", rp.memUsed())
+    rp.sleep(30)
+end
+adc.close()

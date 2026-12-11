@@ -1,0 +1,26 @@
+import rp2040 as rp
+
+let btn = rp.Pin(14, rp.IN_PULL_UP)
+let led = rp.Pin(15, rp.OUT)
+let cs  = rp.Pin(13, rp.OUT, true)   -- active-low 핀: 글리치 없이 HIGH 시작
+let lastPress = 0
+let presses = 0
+
+btn.onChange(func(high)
+    let now = rp.millis()
+    if not high and now - lastPress >= 50 then
+        lastPress = now
+        presses += 1
+        led.toggle()
+        print("Button pressed! count =", presses)
+    end
+end)
+
+print("Listening on GPIO 14 (pull-up), initial =", btn.read(), "cs =", cs.read())
+for i = 1, 3 do
+    rp.sleep(50)
+end
+btn.close()
+led.close()
+cs.close()
+print("Done listening.")
