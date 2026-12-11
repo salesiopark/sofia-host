@@ -451,23 +451,15 @@ static void make_rgb(sf_State *S, int with_error) {
     if (px.overlay)
         px_overlay(S, rgb);
     if (with_error && errmsg != NULL) {                       /* the error over the frame's bottom rows, white on black */
-        int lines = 1, x, y, col = 0;
-        size_t i;
-        for (i = 0; i < errlen; i++) {
-            col++;
-            if (errmsg[i] == '\n' || (col + 1) * PX_FONT_W > cfg.w - 2) {
-                lines++;
-                col = 0;
-            }
-        }
-        y = cfg.h - lines * PX_FONT_H - 2;
+        int lines = px_rgb_text(NULL, cfg.w, cfg.h, 1, 0, cfg.w - 1, errmsg, errlen, 0);
+        int x, y = cfg.h - lines * PX_FONT_H - 2;
         if (y < 0)
             y = 0;
         for (; y < cfg.h; y++)
             for (x = 0; x < cfg.w; x++)
                 rgb[(size_t)y * (size_t)cfg.w + (size_t)x] = 0x000000;
-        px_rgb_text(rgb, cfg.w - 1, cfg.h, 1, cfg.h - lines * PX_FONT_H - 1 < 0 ? 0 : cfg.h - lines * PX_FONT_H - 1, errmsg, errlen,
-                    0xffffff);
+        px_rgb_text(rgb, cfg.w, cfg.h, 1, cfg.h - lines * PX_FONT_H - 1 < 0 ? 0 : cfg.h - lines * PX_FONT_H - 1,
+                    cfg.w - 1, errmsg, errlen, 0xffffff);
     }
 }
 
@@ -501,11 +493,19 @@ static int mix_frame(void) {
 }
 
 static int write_sound(const char *path) {
-    unsigned char h[44];
-    uint32_t bytes = (uint32_t)(nsound * 4), v[] = {36 + bytes, 16, PX_AUDIO_RATE * 4, bytes};
-    size_t k;
-    FILE *f = open_file(path, "wb");
+    unsigned char h[44], buf[4096];
+    uint32_t bytes, v[4];
+    size_t k, total = nsound * 2;
+    FILE *f;
     int ok;
+    if (nsound > (0xFFFFFFFFu - 36u) / 4u)
+        return 0;
+    bytes = (uint32_t)(nsound * 4);
+    v[0] = 36 + bytes;
+    v[1] = 16;
+    v[2] = PX_AUDIO_RATE * 4;
+    v[3] = bytes;
+    f = open_file(path, "wb");
     if (f == NULL)
         return 0;
     memcpy(h, "RIFF\0\0\0\0WAVEfmt \0\0\0\0\1\0\2\0\0\0\0\0\0\0\0\0\4\0\x10\0data\0\0\0\0", 44);
@@ -517,11 +517,15 @@ static int write_sound(const char *path) {
         h[40 + k] = (unsigned char)(v[3] >> (8 * k));
     }
     ok = fwrite(h, 1, 44, f) == 44;
-    for (k = 0; ok && k < nsound * 2; k++) {
-        unsigned char b[2];
-        b[0] = (unsigned char)((uint16_t)sound[k] & 0xFF);
-        b[1] = (unsigned char)((uint16_t)sound[k] >> 8);
-        ok = fwrite(b, 1, 2, f) == 2;
+    for (k = 0; ok && k < total; ) {
+        size_t chunk = total - k > sizeof(buf) / 2 ? sizeof(buf) / 2 : total - k, j;
+        for (j = 0; j < chunk; j++) {
+            uint16_t s = (uint16_t)sound[k + j];
+            buf[j * 2] = (unsigned char)(s & 0xFF);
+            buf[j * 2 + 1] = (unsigned char)(s >> 8);
+        }
+        ok = fwrite(buf, 2, chunk, f) == chunk;
+        k += chunk;
     }
     return fclose(f) == 0 && ok;
 }
@@ -771,10 +775,10 @@ static int app_end(void) {
        --audio-out, everything let go: the exit code */
     sf_State *S = run.S;
     int failed = run.failed;
-    make_rgb(S, 1);
     if (!cfg.headless) {
         /* an error stays on the last frame until a key */
         int wait = run.open && failed && cfg.frames == 0;
+        make_rgb(S, 1);
         pxw_key_pressed();
         while (wait && pxw_poll(run.down) && !pxw_key_pressed()) {
             if (pxw_overlay_key()) {

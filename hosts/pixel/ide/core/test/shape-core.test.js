@@ -234,6 +234,12 @@ test('host: an exported module makes the shape, the hit shape and the body it sa
     ['circle', model({ hit: { mode: 'circle', r: 12, dx: 0, dy: 0 } }), true, false],
     ['no hit shape, no body', Object.assign(model({ hit: { mode: 'none' } }), { body: noBody }), false, false],
     ['custom hit polygon', model({ points: [[0, 0], [40, 0], [40, 40], [0, 40]], hit: { mode: 'custom', points: [[10, 10], [30, 10], [30, 30], [10, 30]] } }), true, true],
+    ['5-decimal nearly-collinear convex polygon (rounded safely for setHitPolygon)', model({
+      points: [[0, 0], [10, 0.00004], [20, 0.00009], [20, 14], [0, 14]],
+    }), true, true],
+    ['5-decimal nearly-duplicate adjacent corners (deduped after 4-decimal rounding)', model({
+      points: [[-12, -10], [12, -10], [12.00001, -9.99998], [14, 10], [-14, 10]],
+    }), true, true],
   ];
   for (const [name, m, lands, parts] of cases) {
     m.body.tag = 'thing';

@@ -363,15 +363,16 @@ void px_sound_frame(sf_State *S) {
     state = S;
     for (k = 0; k < PX_VOICES; k++) {
         Voice *v = &voice[k];
-        if (v->s != NULL && !playing(v)
-            && (v->done || !px.audio_on || (double)(px.frame - v->start) >= (v->s->secs + 0.25) * px.fps)) {
-            drmp3 *dec;
-            float *buf;
-            Snd *last;
+        if (v->s != NULL && !playing(v)) {
+            drmp3 *dec = NULL;
+            float *buf = NULL;
+            Snd *last = NULL;
             lock(1);
-            last = detach(v, &dec, &buf);
+            if (v->s != NULL && (v->done || !px.audio_on || (double)(px.frame - v->start) >= (v->s->secs + 0.25) * px.fps))
+                last = detach(v, &dec, &buf);
             lock(0);
-            after_detach(last, dec, buf);
+            if (last != NULL)
+                after_detach(last, dec, buf);
         }
     }
 }
@@ -383,15 +384,19 @@ void px_sound_free(sf_State *S) {
 }
 
 void px_sound_stats(int *voices, size_t *bytes) {
-    /* voices playing now (by the frames), and the memory of the sounds they play */
-    int k;
+    /* voices playing now (by the frames), and the memory of the sounds they play (each shared sound once) */
+    int k, j;
     *voices = 0;
     *bytes = 0;
     for (k = 0; k < PX_VOICES; k++)
         if (playing(&voice[k])) {
             const Snd *s = voice[k].s;
+            int seen = 0;
             (*voices)++;
-            *bytes += s->kind == S_WAV ? (size_t)s->frames * (size_t)s->channels * sizeof(int16_t) : s->mp3size;
+            for (j = 0; j < k && !seen; j++)
+                seen = playing(&voice[j]) && voice[j].s == s;
+            if (!seen)
+                *bytes += s->kind == S_WAV ? (size_t)s->frames * (size_t)s->channels * sizeof(int16_t) : s->mp3size;
         }
 }
 

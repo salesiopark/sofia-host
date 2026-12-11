@@ -268,9 +268,14 @@ static const char *unzip(const uint8_t *in, size_t n, uint8_t *out, size_t need)
     inflate(&s);
     if (s.outpos != need)
         return "the file is damaged (less picture data than its size)";
-    for (k = 0; k < need; k++) {                /* the Adler-32 of the data, after the deflate stream */
-        a = (a + out[k]) % 65521;
-        b = (b + a) % 65521;
+    for (k = 0; k < need; ) {                   /* the Adler-32 of the data, after the deflate stream */
+        size_t end = need - k > 5552 ? k + 5552 : need;
+        for (; k < end; k++) {
+            a += out[k];
+            b += a;
+        }
+        a %= 65521;
+        b %= 65521;
     }
     if (s.inpos + 4 > s.inlen || be32(s.in + s.inpos) != ((b << 16) | a))
         return "the file is damaged (a bad checksum)";
@@ -357,11 +362,12 @@ const char *px_png_decode(const uint8_t *data, size_t n, uint8_t **out, int *w, 
                 for (k = 0; k < len && k < 256; k++)
                     pal[k][3] = d[k];
             else if (type == 0 && len >= 2)
-                tgray = (d[0] << 8) | d[1];
+                tgray = ((d[0] << 8) | d[1]) & ((1 << depth) - 1);
             else if (type == 2 && len >= 6) {
-                tr = (d[0] << 8) | d[1];
-                tg = (d[2] << 8) | d[3];
-                tb = (d[4] << 8) | d[5];
+                int mask = (1 << depth) - 1;
+                tr = ((d[0] << 8) | d[1]) & mask;
+                tg = ((d[2] << 8) | d[3]) & mask;
+                tb = ((d[4] << 8) | d[5]) & mask;
             } else
                 trns = 0;
         } else if (memcmp(t, "IDAT", 4) == 0) {
@@ -440,49 +446,67 @@ const char *px_png_decode(const uint8_t *data, size_t n, uint8_t **out, int *w, 
         }
     }
     /* the points as RGBA */
-    for (y = 0; y < (int)height; y++) {
-        const uint8_t *cur = raw + (size_t)y * (rowbytes + 1) + 1;
-        uint32_t x;
-        for (x = 0; x < width; x++) {
-            uint8_t *o = rgba + ((size_t)y * width + x) * 4;
-            int samp[4], ch;
-            for (ch = 0; ch < channels; ch++) {
-                size_t bitpos = ((size_t)x * (size_t)channels + (size_t)ch) * (size_t)depth;
-                if (depth == 16)
-                    samp[ch] = (cur[bitpos / 8] << 8) | cur[bitpos / 8 + 1];
-                else if (depth == 8)
-                    samp[ch] = cur[bitpos / 8];
-                else
-                    samp[ch] = (cur[bitpos / 8] >> (8 - depth - (int)(bitpos % 8))) & ((1 << depth) - 1);
+    if (type == 6 && depth == 8) {
+        for (y = 0; y < (int)height; y++)
+            memcpy(rgba + (size_t)y * width * 4, raw + (size_t)y * (rowbytes + 1) + 1, (size_t)width * 4);
+    } else if (type == 2 && depth == 8) {
+        for (y = 0; y < (int)height; y++) {
+            const uint8_t *cur = raw + (size_t)y * (rowbytes + 1) + 1;
+            uint8_t *o = rgba + (size_t)y * width * 4;
+            uint32_t x;
+            for (x = 0; x < width; x++) {
+                int r = cur[x * 3], g = cur[x * 3 + 1], b = cur[x * 3 + 2];
+                o[x * 4] = (uint8_t)r;
+                o[x * 4 + 1] = (uint8_t)g;
+                o[x * 4 + 2] = (uint8_t)b;
+                o[x * 4 + 3] = (uint8_t)(trns && r == tr && g == tg && b == tb ? 0 : 255);
             }
-            if (type == 3) {
-                if (samp[0] >= npal) {
-                    free(raw);
-                    free(rgba);
-                    return "the file is damaged (a color past the palette)";
+        }
+    } else {
+        for (y = 0; y < (int)height; y++) {
+            const uint8_t *cur = raw + (size_t)y * (rowbytes + 1) + 1;
+            uint32_t x;
+            for (x = 0; x < width; x++) {
+                uint8_t *o = rgba + ((size_t)y * width + x) * 4;
+                int samp[4], ch;
+                for (ch = 0; ch < channels; ch++) {
+                    size_t bitpos = ((size_t)x * (size_t)channels + (size_t)ch) * (size_t)depth;
+                    if (depth == 16)
+                        samp[ch] = (cur[bitpos / 8] << 8) | cur[bitpos / 8 + 1];
+                    else if (depth == 8)
+                        samp[ch] = cur[bitpos / 8];
+                    else
+                        samp[ch] = (cur[bitpos / 8] >> (8 - depth - (int)(bitpos % 8))) & ((1 << depth) - 1);
                 }
-                memcpy(o, pal[samp[0]], 4);
-                continue;
-            }
-            {
-                int maxv = (1 << depth) - 1, alpha = 255, r, g, b;
-                int r16 = samp[0], g16 = type >= 2 && type != 4 ? samp[1] : samp[0];
-                int b16 = type >= 2 && type != 4 ? samp[2] : samp[0];
-                r = r16 * 255 / maxv;
-                g = g16 * 255 / maxv;
-                b = b16 * 255 / maxv;
-                if (type == 4)
-                    alpha = samp[1] * 255 / maxv;
-                else if (type == 6)
-                    alpha = samp[3] * 255 / maxv;
-                else if (trns && type == 0 && samp[0] == tgray)
-                    alpha = 0;
-                else if (trns && type == 2 && samp[0] == tr && samp[1] == tg && samp[2] == tb)
-                    alpha = 0;
-                o[0] = (uint8_t)r;
-                o[1] = (uint8_t)g;
-                o[2] = (uint8_t)b;
-                o[3] = (uint8_t)alpha;
+                if (type == 3) {
+                    if (samp[0] >= npal) {
+                        free(raw);
+                        free(rgba);
+                        return "the file is damaged (a color past the palette)";
+                    }
+                    memcpy(o, pal[samp[0]], 4);
+                    continue;
+                }
+                {
+                    int maxv = (1 << depth) - 1, alpha = 255, r, g, b;
+                    int r16 = samp[0], g16 = type >= 2 && type != 4 ? samp[1] : samp[0];
+                    int b16 = type >= 2 && type != 4 ? samp[2] : samp[0];
+                    r = r16 * 255 / maxv;
+                    g = g16 * 255 / maxv;
+                    b = b16 * 255 / maxv;
+                    if (type == 4)
+                        alpha = samp[1] * 255 / maxv;
+                    else if (type == 6)
+                        alpha = samp[3] * 255 / maxv;
+                    else if (trns && type == 0 && samp[0] == tgray)
+                        alpha = 0;
+                    else if (trns && type == 2 && samp[0] == tr && samp[1] == tg && samp[2] == tb)
+                        alpha = 0;
+                    o[0] = (uint8_t)r;
+                    o[1] = (uint8_t)g;
+                    o[2] = (uint8_t)b;
+                    o[3] = (uint8_t)alpha;
+                }
             }
         }
     }

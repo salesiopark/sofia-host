@@ -533,6 +533,55 @@
 
   // ---------------------------------------------------------------- the hit shape a model asks for
 
+  const roundPoly = (list) => list.map((q) => [+fmt(q[0]), +fmt(q[1])]);
+
+  // Mirrors px_dobj.c m_setHitPolygon on the 4-decimal numbers exportSf writes, so a polygon that rounds into
+  // duplicate corners, a tiny inward dent (> 1e-9 * len) or zero area is caught and repaired before export.
+  function hostAccepts(poly) {
+    const n = poly.length;
+    if (n < 3 || n > MAX_PIECE) {
+      return false;
+    }
+    let area = 0;
+    let ref = 0;
+    for (let k = 0; k < n; k++) {
+      const xk = poly[k][0];
+      const yk = poly[k][1];
+      if (!isNum(xk) || !isNum(yk) || Math.abs(xk) > 1e9 || Math.abs(yk) > 1e9) {
+        return false;
+      }
+      const j = (k + 1) % n;
+      const xj = poly[j][0];
+      const yj = poly[j][1];
+      if (xk === xj && yk === yj) {
+        return false;
+      }
+      area += xk * yj - xj * yk;
+      ref += Math.abs(xk * yj) + Math.abs(xj * yk);
+    }
+    if (!(Math.abs(area) > 1e-12 * ref)) {
+      return false;
+    }
+    const sgn = area > 0 ? 1 : -1;
+    let turn = 0;
+    for (let k = 0; k < n; k++) {
+      const i = (k + n - 1) % n;
+      const j = (k + 1) % n;
+      const ax = poly[k][0] - poly[i][0];
+      const ay = poly[k][1] - poly[i][1];
+      const bx = poly[j][0] - poly[k][0];
+      const by = poly[j][1] - poly[k][1];
+      const cr = sgn * (ax * by - ay * bx);
+      const dot = ax * bx + ay * by;
+      const len = Math.hypot(ax, ay) * Math.hypot(bx, by);
+      if (cr < -1e-9 * len || (cr <= 1e-9 * len && dot < 0)) {
+        return false;
+      }
+      turn += Math.atan2(cr, dot);
+    }
+    return Math.abs(turn - 2 * Math.PI) <= 1e-6;
+  }
+
   // What the host can be given for the model's hit shape (the hit points from the center of the box round `points`):
   //   { kind: 'none' }
   //   { kind: 'box', w, h, dx, dy }  { kind: 'circle', r, dx, dy }
@@ -573,7 +622,20 @@
         ? `오목한 모양이라 조각 ${d.pieces.length}개입니다. 호스트가 아직 한 조각만 받아 볼록 껍질(꼭짓점 ${poly.length}개)로 내보냅니다.`
         : `꼭짓점이 ${MAX_PIECE}개를 넘어 가장 덜 깎이는 꼭짓점부터 빼 ${poly.length}개로 내보냅니다.`);
     }
-    return { kind: 'polygon', poly: center(poly), parts: d.pieces.map(center), exact, notes, thin: d.thin };
+    let centered = center(poly);
+    if (!hostAccepts(roundPoly(centered))) {
+      const h = hull(roundPoly(centered));
+      const fixed = h.length > MAX_PIECE ? reduceTo(h, MAX_PIECE) : h;
+      if (!hostAccepts(roundPoly(fixed))) {
+        return { kind: 'error', error: `${what}: 소수점 넷째 자리로 반올림하면 판정 다각형의 넓이가 사라집니다.` };
+      }
+      centered = canonical(fixed);
+      if (exact) {
+        exact = false;
+        notes.push(`반올림 뒤 일직선에 가깝거나 겹친 꼭짓점을 정리해 볼록 껍질(꼭짓점 ${centered.length}개)로 내보냅니다.`);
+      }
+    }
+    return { kind: 'polygon', poly: centered, parts: d.pieces.map(center), exact, notes, thin: d.thin };
   }
 
   // is the closed shape convex (straight corners allowed, either direction)?
@@ -852,7 +914,7 @@
     fmt, cross, area2, bbox, positive, copyPoints,
     defaultBody, defaultModel, parseModel, serialize, moduleNameOf, NAME_RE, RESERVED,
     analyze, segmentsMeet, removeCollinear, isConvex, isConvexLoose, triangulate, decompose, hull, reduceTo, pieceWidth,
-    hitOf, raster, exportSf, previewFiles,
+    hitOf, hostAccepts, raster, exportSf, previewFiles,
   };
   if (typeof module === 'object' && module.exports) {
     module.exports = api;

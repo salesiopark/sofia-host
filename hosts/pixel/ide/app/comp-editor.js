@@ -114,6 +114,12 @@
     F.del = mkButton('✕', '고른 부품을 지운다 (Delete)', () => deleteSel());
     treeBar.append(F.addGroup, F.addAsset, F.up, F.down, F.del);
     F.treeList = el('div', { id: 'comp-tree-list' });
+    F.treeList.addEventListener('dragover', (e) => e.preventDefault());
+    F.treeList.addEventListener('drop', (e) => {
+      if (e.target === F.treeList) {
+        dropPart(e.dataTransfer.getData('text/plain'), null, 1);
+      }
+    });
     tree.append(treeBar, F.treeList);
 
     const stage = el('div', { id: 'comp-stage' });
@@ -235,6 +241,17 @@
     secPose.append(F.poseNote);
     F.num = {};
     F.keyBtn = {};
+    const readContNum = (raw, prop) => {
+      const str = String(raw).trim();
+      if (str === '') {
+        return null;
+      }
+      const v = Number(str);
+      if (!Number.isFinite(v) || Math.abs(v) > 1e6) {
+        return null;
+      }
+      return prop === 'alpha' ? clamp(v, 0, 1) : v;
+    };
     const numRow = (key, label, step, min, max) => {
       const i = el('input', { type: 'number', step: String(step), class: 'comp-num', title: label });
       if (min !== undefined) {
@@ -245,8 +262,8 @@
       }
       i.addEventListener('change', () => {
         const p = selPart();
-        const v = Number(i.value);
-        if (!p || !Number.isFinite(v)) {
+        const v = readContNum(i.value, key);
+        if (!p || v === null) {
           syncPanel();
           return;
         }
@@ -283,8 +300,10 @@
     F.ay = el('input', { type: 'number', step: '0.05', class: 'comp-num', title: '기준점 세로 비율 (0 위 ~ 1 아래)' });
     const anchorSet = () => {
       const p = selPart();
-      const ax = Number(F.ax.value);
-      const ay = Number(F.ay.value);
+      const sx = F.ax.value.trim();
+      const sy = F.ay.value.trim();
+      const ax = sx === '' ? NaN : Number(sx);
+      const ay = sy === '' ? NaN : Number(sy);
       if (p && p.type !== 'group' && Number.isFinite(ax) && Number.isFinite(ay)) {
         setAnchorKeep(p, clamp(ax, -4, 5), clamp(ay, -4, 5));
         afterEdit();
@@ -324,7 +343,15 @@
     F.keyInfo = el('div', { class: 'comp-info' });
     secKey.append(F.keyInfo);
     F.keyVal = el('input', { type: 'number', step: '0.1', class: 'comp-num', title: '키의 값' });
-    F.keyVal.addEventListener('change', () => editKey((k) => { k.v = Number(F.keyVal.value); }));
+    F.keyVal.addEventListener('change', () => {
+      const k = firstKey();
+      const v = k && k.prop ? readContNum(F.keyVal.value, k.prop) : null;
+      if (v === null) {
+        syncPanel();
+        return;
+      }
+      editKey((key) => { key.v = v; });
+    });
     F.keyEase = el('select', { title: '이 키에서 다음 키까지의 움직임' });
     for (const [v, t] of [['linear', '직선'], ['in', '천천히 시작'], ['out', '천천히 끝'], ['inout', '양쪽 천천히'], ['step', '계단(다음 키에서 한 번에)']]) {
       F.keyEase.append(el('option', { value: v, text: t }));
@@ -1031,12 +1058,6 @@
         });
         list.append(r);
       }
-      list.addEventListener('dragover', (e) => e.preventDefault());
-      list.ondrop = (e) => {
-        if (e.target === list) {
-          dropPart(e.dataTransfer.getData('text/plain'), null, 1);
-        }
-      };
       F.up.disabled = F.down.disabled = F.del.disabled = !s.sel;
     }
 

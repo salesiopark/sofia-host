@@ -2900,7 +2900,7 @@ PxlNormalMap *pxl_nmap_from_alpha_bevel(const uint8_t *alpha_mask, int w, int h,
     return nm;
 }
 
-void pxl_nmap_free_pix(PxlNormalMap *nm) {
+void pxl_nmap_free(PxlNormalMap *nm) {
     if (nm == NULL)
         return;
     free(nm->pix);

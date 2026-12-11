@@ -268,6 +268,6 @@ PxlNormalMap *pxl_nmap_from_rgba(const uint8_t *rgba, int w, int h, int flip_y);
 PxlNormalMap *pxl_nmap_from_argb(const uint32_t *argb, int w, int h, int flip_y);
 PxlNormalMap *pxl_nmap_from_height(const double *hfield, int w, int h, double strength);
 PxlNormalMap *pxl_nmap_from_alpha_bevel(const uint8_t *alpha_mask, int w, int h, double depth, double strength);
-void pxl_nmap_free_pix(PxlNormalMap *nm);
+void pxl_nmap_free(PxlNormalMap *nm);
 
 #endif

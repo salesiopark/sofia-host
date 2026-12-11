@@ -398,3 +398,58 @@ test('host: a model without parts or clips exports a module that loads', { skip:
   assert.match(r.out, /ok nil/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('host: a non-looping clip played multiple laps resets moved properties each lap and applies end-frame discrete keys', { skip: !HOST_OK }, () => {
+  const m = figure(60);
+  const jump = C.clipOf(m, 'jump');
+  C.setKey(jump, 'legs', 'seq', 0, 'walk');
+  C.setKey(jump, 'legs', 'seq', 16, null);
+  C.setKey(jump, 'hand', 'visible', 0, true);
+  C.setKey(jump, 'hand', 'visible', 16, false);
+  const main = [
+    'import pixel as px',
+    'import ani.hero.hero',
+    'let h = hero.spawn(0, 0)',
+    "h.play('jump', 2, func(me) print('DONE {px.frame()}') end)",
+    'px.run(func(dt)',
+    '    let f = px.frame()',
+    "    let b = h.part('body')",
+    "    let lg = h.part('legs')",
+    "    print('F {f} {b.getAlpha()} {lg.isPlaying()}')",
+    '    if f >= 34 then px.quit() end',
+    'end)',
+    '',
+  ].join('\n');
+  const dir = project(m, 'hero', main);
+  const r = runIn(dir, 38);
+  assert.strictEqual(r.rc, 0, r.err + r.out);
+  const byFrame = new Map();
+  let doneAt = null;
+  for (const line of r.out.split(/\r?\n/)) {
+    let t = /^F (\d+) (\S+) (true|false)$/.exec(line);
+    if (t) {
+      byFrame.set(Number(t[1]), { alpha: Number(t[2]), playing: t[3] === 'true' });
+    }
+    t = /^DONE (\d+)$/.exec(line);
+    if (t) {
+      doneAt = Number(t[1]);
+    }
+  }
+  assert.strictEqual(doneAt, 32);
+  // lap 1 (frames 1..16): alpha goes 1 -> 0.5, legs sprite plays 'walk'
+  for (let f = 1; f <= 16; f++) {
+    const exp = C.poseAt(m, jump, f);
+    assert.ok(near(byFrame.get(f).alpha, exp.body.alpha, 1e-4), `lap 1 frame ${f}: got ${byFrame.get(f).alpha}, want ${exp.body.alpha}`);
+    assert.strictEqual(byFrame.get(f).playing, true, `lap 1 frame ${f} playing`);
+  }
+  // lap 2 (frames 17..32): resets to alpha = 1 at lap boundary and interpolates 1 -> 0.5 again!
+  for (let f = 17; f <= 32; f++) {
+    const exp = C.poseAt(m, jump, f - 16);
+    assert.ok(near(byFrame.get(f).alpha, exp.body.alpha, 1e-4), `lap 2 frame ${f}: got ${byFrame.get(f).alpha}, want ${exp.body.alpha}`);
+    assert.strictEqual(byFrame.get(f).playing, true, `lap 2 frame ${f} playing`);
+  }
+  // after final lap finishes (frame 33): end-frame discrete key (f == 16: seq = nil -> stop()) is applied!
+  assert.ok(near(byFrame.get(33).alpha, 0.5, 1e-4));
+  assert.strictEqual(byFrame.get(33).playing, false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

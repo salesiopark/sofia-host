@@ -2812,6 +2812,41 @@ print('{t.getFont()} {t.getWidth()} {t.getHeight()} {ui.Button(\'AB\').getWidth(
 ui.setTheme({fontSize = 12})
 print('{ui.label(\'AB\').getFontSize()}')
 """), ['--frames', '1'], ['1 0 0.25 100', 'galmuri 8', 'basic 8 6 40 12', '12']),
+    ('scenes: switching away with px.goto and back yields keys to the shown scene\'s menu even while the other scene keeps its menu',
+     ui_files("""
+let titleCls = nil
+class Sub(px.Scene)
+    let m = nil
+    func init()
+        super.init()
+        self.m = ui.Menu({
+            ui.Button('돌아가기', func()
+                log('back')
+                px.goto(titleCls)
+            end),
+            ui.Button('서브', func() log('sub') end),
+        })
+        self.m.setXY(120, 80)
+    end
+end
+class Title(px.Scene)
+    let m = nil
+    func init()
+        super.init()
+        self.m = ui.Menu({
+            ui.Button('서브로', func()
+                log('go')
+                px.goto(Sub)
+            end),
+            ui.Button('끝', func() log('title2') end),
+        })
+        self.m.setXY(120, 80)
+    end
+end
+titleCls = Title
+px.goto(Title)
+"""), ['--frames', '16', '--buttons', ',,a,,down,,a,up,a,,,down,,a,,'],
+     ['3 go', '7 sub', '9 back', '14 title2']),
 ]
 
 ERRORS += [(f'lib/ui: {e}', ui_files(e + '\n', **{'skin.png': SKIN_PNG}), f'main.sf:4: {m}') for e, m in [
@@ -3092,7 +3127,34 @@ end
 px.run(update)
 """}))
 
-# Stage 3 Normal Map + 2D Dynamic Shadows tests (DRAW, SAME, ERRORS, LIT_FALLBACK)
+WORKERS.append(('off-screen items >= PX_PAR_ITEMS alternating with isolated blend and lit groups across bands',
+    {'config.sf': BIG, 'main.sf': """import pixel as px
+let off = {}
+for i = 0, 319 do
+    off:push(px.Rect(20, 20, '#ff0000').setXY(-400 - (i % 10) * 30, -300))
+end
+let extra = nil
+let iso = px.Group().setXY(260, 320).setBlend('screen').setAlpha(0.85)
+iso.add(px.Circle(90, '#40a0ff'), px.Rect(110, 70, '#ff8040').setRot(25))
+let lit = px.Group().setXY(0, 0)
+lit.setLighting({ambient = '#202840'})
+let box = px.Rect(160, 120, '#88aacc').setBevel(6, 1.3).setXY(540, 420)
+let light = px.PointLight(280, '#ffd080', {intensity = 1.4, height = 40}).setXY(500, 380)
+lit.add(box, light)
+px.run(func(dt)
+    let f = px.frame()
+    if f % 2 == 1 then
+        extra = px.Rect(16, 16, '#00ff00').setXY(1200, 1200)
+    elseif extra ~= nil then
+        extra.remove()
+        extra = nil
+    end
+    iso.setRot(f * 7)
+    light.setX(480 + f * 3)
+    if f == 25 then px.quit() end
+end)
+"""}))
+
 _LIT_WHITE_BASE = """import pixel as px
 let g = px.Group().setXY(0, 0)
 let r1 = px.Rect(60, 40, '#cc6633')

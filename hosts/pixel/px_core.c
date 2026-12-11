@@ -492,7 +492,7 @@ void px_overlay(sf_State *S, uint32_t *out) {
         widest = px.w - 4;
     shade(out, 0, 0, widest + 4, n * PX_FONT_H + 3);
     for (k = 0; k < n; k++)
-        px_rgb_text(out, px.w, px.h, 2, 2 + k * PX_FONT_H, lines[k], strlen(lines[k]),
+        px_rgb_text(out, px.w, px.h, 2, 2 + k * PX_FONT_H, px.w, lines[k], strlen(lines[k]),
                     k == 0 ? 0xf7d84a : 0xffffff);
 }
 
@@ -602,9 +602,14 @@ int px_write_png(const char *path, const uint32_t *rgb, int w, int h,
         if (len == 0)
             break;
     }
-    for (i = 0; i < raw; i++) {                 /* Adler-32 */
-        a = (a + data[i]) % 65521;
-        b = (b + a) % 65521;
+    for (pos = 0; pos < raw; ) {                /* Adler-32 (5552 bytes before a 32-bit sum can overflow) */
+        size_t end = raw - pos > 5552 ? pos + 5552 : raw;
+        for (; pos < end; pos++) {
+            a += data[pos];
+            b += a;
+        }
+        a %= 65521;
+        b %= 65521;
     }
     be32(z + o, (b << 16) | a);
     o += 4;
@@ -623,9 +628,9 @@ int px_write_png(const char *path, const uint32_t *rgb, int w, int h,
     return ok;
 }
 
-void px_rgb_text(uint32_t *rgb, int w, int h, int x, int y, const char *s, size_t n, uint32_t color) {
+int px_rgb_text(uint32_t *rgb, int w, int h, int x, int y, int xmax, const char *s, size_t n, uint32_t color) {
     size_t i = 0;
-    int x0 = x;
+    int x0 = x, lines = 1;
     while (i < n) {
         uint32_t cp = px_next_cp(s, n, &i);
         const char *g;
@@ -633,17 +638,22 @@ void px_rgb_text(uint32_t *rgb, int w, int h, int x, int y, const char *s, size_
         if (cp == '\n') {
             x = x0;
             y += PX_FONT_H;
+            lines++;
             continue;
         }
-        if (x + PX_FONT_W > w) {                /* wrap at the right edge */
+        if (x + PX_FONT_W > xmax) {             /* wrap at the right edge */
             x = x0;
             y += PX_FONT_H;
+            lines++;
         }
-        g = px_glyph(cp);
-        for (r = 0; r < 5; r++)
-            for (k = 0; k < 3; k++)
-                if (((g[r] - '0') & (4 >> k)) && x + k >= 0 && x + k < w && y + r >= 0 && y + r < h)
-                    rgb[(size_t)(y + r) * (size_t)w + (size_t)(x + k)] = color;
+        if (rgb != NULL) {
+            g = px_glyph(cp);
+            for (r = 0; r < 5; r++)
+                for (k = 0; k < 3; k++)
+                    if (((g[r] - '0') & (4 >> k)) && x + k >= 0 && x + k < w && y + r >= 0 && y + r < h)
+                        rgb[(size_t)(y + r) * (size_t)w + (size_t)(x + k)] = color;
+        }
         x += PX_FONT_W;
     }
+    return lines;
 }

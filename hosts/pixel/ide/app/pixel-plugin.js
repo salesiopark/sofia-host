@@ -55,16 +55,25 @@ function dotImage(buf, base) {
   return { w: img.w, h: img.h, rgba: new Uint8Array(img.rgba.buffer, img.rgba.byteOffset, img.rgba.length), meta: img.text[DOT_META_KEY] || null, name: base };
 }
 
-function dotPngBytes(w, h, rgba, meta) {
+function dotPngBytes(w, h, rgba, meta, opts) {
   const data = Buffer.from(rgba.buffer, rgba.byteOffset, rgba.length);
-  return encodePng(w, h, data, meta ? { [DOT_META_KEY]: String(meta) } : {});
+  return encodePng(w, h, data, meta ? { [DOT_META_KEY]: String(meta) } : {}, opts);
 }
 
 // the file is written whole to name.tmp, then renamed over the old one
 function dotWriteAtomic(file, bytes) {
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, bytes);
-  fs.renameSync(tmp, file);
+  try {
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch (_) {
+      // (best-effort cleanup)
+    }
+    throw e;
+  }
 }
 
 const COMP_NAME_RE = /^[a-z][a-z0-9_]{0,23}$/;
@@ -78,9 +87,9 @@ function compImport(dir, paths, mod) {
   if (!COMP_NAME_RE.test(String(mod)) || !Array.isArray(paths)) {
     return { error: '가져올 수 없습니다(이름이나 파일 목록이 맞지 않습니다).' };
   }
+  const checked = [];
   const out = [];
   try {
-    fs.mkdirSync(dir, { recursive: true });
     for (const src of paths) {
       const lower = String(src).toLowerCase();
       const kind = lower.endsWith('.shape.json') ? 'shape' : lower.endsWith('.png') ? 'png' : null;
@@ -88,33 +97,54 @@ function compImport(dir, paths, mod) {
         return { error: `${path.basename(src)}: PNG 그림이나 .shape.json 도형이 아닙니다.` };
       }
       const st = fs.statSync(src);
+      if (!st.isFile()) {
+        return { error: `${path.basename(src)}: 일반 파일이 아닙니다.` };
+      }
       if (st.size > (kind === 'png' ? 64 : 1) * 1048576) {
         return { error: `${path.basename(src)}: 파일이 너무 큽니다.` };
       }
+      checked.push({ src, kind });
+    }
+    fs.mkdirSync(dir, { recursive: true });
+    const dirNorm = path.resolve(dir).toLowerCase();
+    const modLower = String(mod).toLowerCase();
+    for (const { src, kind } of checked) {
       const ext = kind === 'png' ? '.png' : '.shape.json';
       let stem = path.basename(src).slice(0, -ext.length).replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^[^A-Za-z0-9_]+/, '').replace(/[. ]+$/, '');
       stem = stem.slice(0, 40) || 'part';
-      if (COMP_DEVICE_RE.test(stem) || stem === mod) {
+      if (COMP_DEVICE_RE.test(stem) || stem.toLowerCase() === modLower) {
         stem = `${stem}_img`;
       }
-      const same = path.resolve(path.dirname(src)).toLowerCase() === path.resolve(dir).toLowerCase();
+      const same = path.resolve(path.dirname(src)).toLowerCase() === dirNorm;
       let name = `${stem}${ext}`;
       let copied = false;
       if (same) {
         name = path.basename(src);
       } else {
         const bytes = fs.readFileSync(src);
-        for (let i = 2; i < 1000; i++) {
+        let placed = false;
+        for (let i = 2; i <= 1000; i++) {
           const dest = path.join(dir, name);
-          if (!fs.existsSync(dest)) {
-            fs.writeFileSync(dest, bytes);
+          try {
+            fs.writeFileSync(dest, bytes, { flag: 'wx' });
             copied = true;
+            placed = true;
             break;
+          } catch (err) {
+            if (!err || err.code !== 'EEXIST') {
+              throw err;
+            }
           }
           if (fs.readFileSync(dest).equals(bytes)) {
+            placed = true;
             break;
           }
-          name = `${stem}_${i}${ext}`;
+          if (i < 1000) {
+            name = `${stem}_${i}${ext}`;
+          }
+        }
+        if (!placed) {
+          return { error: `${path.basename(src)}: 같은 이름의 파일이 너무 많습니다.` };
         }
       }
       out.push({ name, kind, copied });
@@ -213,7 +243,8 @@ function createPixelPlugin(ctx) {
       } catch (e) {
         // (no draft)
       }
-      return { ok: true, mtime: fs.statSync(file).mtimeMs, bytes: fs.statSync(file).size };
+      const st = fs.statSync(file);
+      return { ok: true, mtime: st.mtimeMs, bytes: st.size };
     } catch (e) {
       return { error: e.message };
     }
@@ -222,7 +253,7 @@ function createPixelPlugin(ctx) {
   function dotDraftSave(file, w, h, rgba, meta) {
     try {
       fs.mkdirSync(DOT_DRAFTS(), { recursive: true });
-      dotWriteAtomic(path.join(DOT_DRAFTS(), `${dotDraftKey(file)}.png`), dotPngBytes(w, h, u8Of(rgba), meta));
+      dotWriteAtomic(path.join(DOT_DRAFTS(), `${dotDraftKey(file)}.png`), dotPngBytes(w, h, u8Of(rgba), meta, { level: 1 }));
       fs.writeFileSync(path.join(DOT_DRAFTS(), `${dotDraftKey(file)}.txt`), path.resolve(file));
       return { ok: true };
     } catch (e) {

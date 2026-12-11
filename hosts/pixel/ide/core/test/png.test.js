@@ -225,6 +225,25 @@ test('decodePng: the tEXt chunks come with the picture, and the wrong files are 
   const badComp = Buffer.from(file);
   badComp[8 + 8 + 10] = 1;                                              // IHDR: compression method != 0
   assert.throws(() => decodePng(badComp), /압축 방식/);
+  // tRNS with non-zero unused upper bits in <16-bit grey and RGB (PNG spec 11.3.2.1)
+  const g4 = decodePng(build({ w: 2, h: 1, depth: 4, color: 0, samples: (x) => [x === 0 ? 5 : 6], trns: [0xff, 0xf5] }));
+  assert.strictEqual(g4.rgba[3], 0);
+  assert.strictEqual(g4.rgba[7], 255);
+  const rgb8 = decodePng(build({
+    w: 2, h: 1, depth: 8, color: 2,
+    samples: (x) => (x === 0 ? [10, 20, 30] : [10, 20, 31]),
+    trns: [0xab, 10, 0xcd, 20, 0xef, 30],
+  }));
+  assert.strictEqual(rgb8.rgba[3], 0);
+  assert.strictEqual(rgb8.rgba[7], 255);
+  // zip-bomb guard: a 1x1 PNG whose IDAT inflates to megabytes is refused without allocating it all
+  const bombIhdr = Buffer.alloc(13);
+  bombIhdr.writeUInt32BE(1, 0);
+  bombIhdr.writeUInt32BE(1, 4);
+  bombIhdr[8] = 8;
+  bombIhdr[9] = 6;
+  const bomb = Buffer.concat([SIG, chunk('IHDR', bombIhdr), chunk('IDAT', zlib.deflateSync(Buffer.alloc(1024 * 1024))), chunk('IEND', Buffer.alloc(0))]);
+  assert.throws(() => decodePng(bomb), /너무 큽니다|풀지 못/);
 });
 
 test('encodePng: compressed, tEXt chunks, read back exactly (every alpha, every colour)', () => {
@@ -245,6 +264,8 @@ test('encodePng: compressed, tEXt chunks, read back exactly (every alpha, every 
   assert.throws(() => encodePng(2, 2, new Uint8Array(3)), /크기가 맞지 않/);
   assert.throws(() => encodePng(1, 1, new Uint8Array(4), { '': 'x' }), /글 덩이/);
   assert.throws(() => encodePng(1, 1, new Uint8Array(4), { k: '가' }), /글 덩이/);
+  const fast = encodePng(w, h, rgba, { 'sofia-dot': '{"v":1}' }, { level: 1 });
+  assert.ok(Buffer.from(rgba).equals(decodePng(fast).rgba));
   assert.strictEqual(crc32(Buffer.from('123456789')), 0xcbf43926);
 });
 

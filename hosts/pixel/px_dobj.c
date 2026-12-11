@@ -725,7 +725,7 @@ static void nmap_drop(PxlNormalMap *nm) {
         if (nm->next != NULL)
             nm->next->prev = nm->prev;
     }
-    pxl_nmap_free_pix(nm);
+    pxl_nmap_free(nm);
 }
 
 static void lit_defaults(PxLitExt *e) {
@@ -1558,7 +1558,7 @@ static PxlNormalMap *nmap_get_png(sf_Call *c, const char *path, int flip_y) {
         sf_error(c, "not enough memory");
     copy = (char *)malloc(strlen(path) + 1);
     if (copy == NULL) {
-        pxl_nmap_free_pix(nm);
+        pxl_nmap_free(nm);
         sf_error(c, "not enough memory");
     }
     memcpy(copy, path, strlen(path) + 1);
@@ -2718,9 +2718,9 @@ static void text_set(sf_Call *c, Dobj *d, int i) {
 static void text_init(sf_Call *c) {
     uint32_t col = sf_isnil(c, 1) ? 0xFFFFFFFFu : color_of(c, 1, "Text.init", 0).argb;
     Dobj *d = me(c);
+    text_set(c, d, 0);
     start(c, K_TEXT);
     d->color = col;
-    text_set(c, d, 0);
 }
 
 static void tx_setText(sf_Call *c) { text_set(c, me(c), 0); ret_self(c); }
@@ -8133,8 +8133,10 @@ static void place_chunk(void *ctx, int t, int w) {
     if (b > ndraw_items)
         b = ndraw_items;
     for (i = a; i < b; i++)
-        if (!place_clipped(&draw_items[i], &parts[i]))
+        if (!place_clipped(&draw_items[i], &parts[i])) {
+            parts[i].op = OP_DRAW;
             parts[i].Y1 = -1;
+        }
 }
 
 static int resolve_layer_boxes(void) {
@@ -8151,6 +8153,8 @@ static int resolve_layer_boxes(void) {
     for (k = 0; k < nparts; k++) {
         Part *p = &parts[k];
         if (p->op == OP_LAYER_BEGIN || p->op == OP_LIT_BEGIN) {
+            if (sp >= PX_ISO_MAX)
+                return -1;
             st[sp].begin = k;
             st[sp].has = 0;
             st[sp].x0 = (int16_t)px.w;
@@ -8162,6 +8166,8 @@ static int resolve_layer_boxes(void) {
             size_t bidx;
             int has;
             int16_t x0, x1, y0, y1;
+            if (sp <= 0)
+                return -1;
             sp--;
             bidx = st[sp].begin;
             has = st[sp].has;
@@ -8201,7 +8207,7 @@ static int resolve_layer_boxes(void) {
             st[sp - 1].has = 1;
         }
     }
-    return active_depth;
+    return sp == 0 ? active_depth : -1;
 }
 
 static int ensure_layer_bufs(int nworkers, int depth) {
@@ -8616,8 +8622,16 @@ void px_compose(uint32_t *out) {
         for (k = 0; k < ndraw_items; k++)
             nparts += (size_t)place_clipped(&draw_items[k], &parts[nparts]);
     }
-    if (max_iso_depth > 0)
+    if (max_iso_depth > 0) {
         iso_needed = resolve_layer_boxes();
+        if (iso_needed < 0) {
+            size_t i, n = (size_t)px.w * (size_t)px.h;
+            for (i = 0; i < n; i++)
+                out[i] = px.background;
+            collect_all(out);
+            return;
+        }
+    }
     for (b = 0; b < nlit_groups; b++) {
         if (lit_groups[b].gx0 <= lit_groups[b].gx1) {
             pxl_prepare_group(&lit_groups[b], px.w, px.h);
@@ -10715,7 +10729,7 @@ static void return_wrapped_nmap(sf_Call *c, PxlNormalMap *nm) {
     pending_nmap = nm;
     if (sf_pushhost(S, "pixel.NormalMap") != SF_OK || sf_pcall(S, 0) != SF_OK) {
         if (pending_nmap != NULL) {
-            pxl_nmap_free_pix(pending_nmap);
+            pxl_nmap_free(pending_nmap);
             pending_nmap = NULL;
         }
         sf_error(c, "not enough memory");

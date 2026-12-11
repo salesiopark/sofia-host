@@ -78,15 +78,24 @@ function decodePng(buf) {
     throw new Error(`PNG가 너무 큽니다(${w} × ${h})`);
   }
 
-  let raw;
-  try {
-    raw = zlib.inflateSync(Buffer.concat(idat));
-  } catch (e) {
-    throw new Error(`PNG의 그림 자료를 풀지 못했습니다(${e.message})`);
-  }
   const passes = interlace ? ADAM7.map(([x0, y0, dx, dy]) => ({
     x0, y0, dx, dy, pw: Math.ceil((w - x0) / dx), ph: Math.ceil((h - y0) / dy),
   })) : [{ x0: 0, y0: 0, dx: 1, dy: 1, pw: w, ph: h }];
+  let expectedRaw = 0;
+  for (const { pw, ph } of passes) {
+    if (pw > 0 && ph > 0) {
+      expectedRaw += ph * (Math.ceil((pw * channels * depth) / 8) + 1);
+    }
+  }
+  let raw;
+  try {
+    raw = zlib.inflateSync(Buffer.concat(idat), { maxOutputLength: expectedRaw + 64 });
+  } catch (e) {
+    if (e && e.code === 'ERR_BUFFER_TOO_LARGE') {
+      throw new Error('PNG의 압축을 푼 그림 자료가 너무 큽니다');
+    }
+    throw new Error(`PNG의 그림 자료를 풀지 못했습니다(${e.message})`);
+  }
   const bpp = Math.max(1, (channels * depth) >> 3);        // bytes per point, for the filters
   const max = (1 << depth) - 1;
   const to8 = (v) => (depth === 16 ? Math.round((v * 255) / 65535) : depth === 8 ? v : Math.round((v * 255) / max));
@@ -149,7 +158,7 @@ function decodePng(buf) {
             r = g = bl = to8(v);
             if (color === 4) {
               al = to8(depth === 8 ? cur[x * 2 + 1] : cur.readUInt16BE((x * 2 + 1) * 2));
-            } else if (trns && trns.length >= 2 && trns.readUInt16BE(0) === v) {
+            } else if (trns && trns.length >= 2 && (trns.readUInt16BE(0) & max) === v) {
               al = 0;
             }
           } else if (color === 2 || color === 6) {
@@ -162,8 +171,8 @@ function decodePng(buf) {
             bl = to8(bb);
             if (color === 6) {
               al = to8(depth === 8 ? cur[base + 3] : cur.readUInt16BE((base + 3) * 2));
-            } else if (trns && trns.length >= 6 && trns.readUInt16BE(0) === rr && trns.readUInt16BE(2) === gg
-              && trns.readUInt16BE(4) === bb) {
+            } else if (trns && trns.length >= 6 && (trns.readUInt16BE(0) & max) === rr && (trns.readUInt16BE(2) & max) === gg
+              && (trns.readUInt16BE(4) & max) === bb) {
               al = 0;
             }
           } else {
@@ -226,10 +235,11 @@ function chunk(type, data) {
 
 // an 8-bit RGBA PNG (not interlaced, compressed) of w × h points (rgba: w × h × 4 bytes); text: { key: value } as tEXt
 // chunks (Latin-1 only: the editor's keep to ASCII). A transparent point keeps the colour it has in rgba.
-function encodePng(w, h, rgba, text = {}) {
+function encodePng(w, h, rgba, text = {}, opts = {}) {
   if (!(Number.isInteger(w) && Number.isInteger(h) && w >= 1 && h >= 1) || rgba.length !== w * h * 4) {
     throw new Error('PNG로 쓸 그림의 크기가 맞지 않습니다');
   }
+  const level = opts && Number.isInteger(opts.level) && opts.level >= 0 && opts.level <= 9 ? opts.level : 9;
   const stride = w * 4;
   const raw = Buffer.alloc(h * (stride + 1));
   for (let y = 0; y < h; y++) {
@@ -248,7 +258,7 @@ function encodePng(w, h, rgba, text = {}) {
     }
     parts.push(chunk('tEXt', Buffer.concat([Buffer.from(key, 'latin1'), Buffer.from([0]), Buffer.from(value, 'latin1')])));
   }
-  parts.push(chunk('IDAT', zlib.deflateSync(raw, { level: 9 })));
+  parts.push(chunk('IDAT', zlib.deflateSync(raw, { level })));
   parts.push(chunk('IEND', Buffer.alloc(0)));
   return Buffer.concat(parts);
 }

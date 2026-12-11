@@ -148,7 +148,7 @@ int px_write_png(const char *path, const uint32_t *rgb, int w, int h,
 #define PX_FONT_H 6
 uint32_t px_next_cp(const char *s, size_t n, size_t *i);   /* one code point of UTF-8 */
 const char *px_glyph(uint32_t cp);      /* five rows, one digit a row: 4 left, 2 middle, 1 right */
-void px_rgb_text(uint32_t *rgb, int w, int h, int x, int y, const char *s, size_t n, uint32_t color);
+int px_rgb_text(uint32_t *rgb, int w, int h, int x, int y, int xmax, const char *s, size_t n, uint32_t color);
 
 /* objects that are pressed (규격.md 4.2): onTouch and onTap of the frame's presses, moves and releases (the
    mouse's left button, then each finger), after px_body_events; NULL or the error's message */

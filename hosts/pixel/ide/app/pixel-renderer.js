@@ -72,6 +72,10 @@ function setupPixel(ide) {
   let dotEd = null;                              // the dot editor (made with the first PNG that opens in it)
   let dotShown = false;
 
+  const sepOf = (p) => (String(p).includes('/') && !String(p).includes('\\') ? '/' : '\\');
+  const joinPath = (dir, sub) => `${String(dir).replace(/[\\/]+$/, '')}${sepOf(dir)}${sub.replace(/[\\/]/g, sepOf(dir))}`;
+  const baseName = (p) => String(p).slice(Math.max(String(p).lastIndexOf('/'), String(p).lastIndexOf('\\')) + 1);
+
   const IMAGE_RE = /\.(png|jpe?g|gif|bmp|webp)$/i;
   const AUDIO_RE = /\.(wav|mp3|ogg)$/i;          // a sound tab (t.audio): the small player, no model, never dirty
   const SHAPE_RE = /\.shape\.json$/i;            // a shape tab (t.shape): the shape editor (shape-editor.js), saved by itself, never dirty
@@ -125,7 +129,7 @@ function setupPixel(ide) {
     if (!state.folder) {
       return null;
     }
-    const r = await S.read(`${state.folder}\\config.sf`);
+    const r = await S.read(joinPath(state.folder, 'config.sf'));
     if (r.error) {
       return null;
     }
@@ -295,7 +299,7 @@ function setupPixel(ide) {
     img.style.width = `${Math.max(1, Math.round(im.w * zoom))}px`;
     img.style.height = `${Math.max(1, Math.round(im.h * zoom))}px`;
     const kb = im.bytes < 1024 ? `${im.bytes} B` : `${(im.bytes / 1024).toFixed(1)} KB`;
-    $('image-info').textContent = `${t.path.slice(t.path.lastIndexOf('\\') + 1)} ·${im.w} × ${im.h} · ${kb}`;
+    $('image-info').textContent = `${baseName(t.path)} ·${im.w} × ${im.h} · ${kb}`;
     $('image-zoom').textContent = `${Math.round(zoom * 100)}%`;
     $('btn-image-edit').hidden = !/\.png$/i.test(t.path);
   }
@@ -500,7 +504,7 @@ function setupPixel(ide) {
     const C = SofiaCompCore;
     const wrap = document.createElement('div');
     const note = document.createElement('div');
-    note.textContent = `만들 위치: ${state.folder}\\ani\\<이름>\\ (ani-<이름>.json, <이름>.sf, 그림·도형 부속 파일)`;
+    note.textContent = `만들 위치: ${joinPath(state.folder, 'ani/<이름>/')} (ani-<이름>.json, <이름>.sf, 그림·도형 부속 파일)`;
     const inp = document.createElement('input');
     inp.type = 'text';
     inp.placeholder = '예: hero';
@@ -871,7 +875,7 @@ function setupPixel(ide) {
     }
     const a = t.audio;
     const kb = a.bytes < 1024 ? `${a.bytes} B` : a.bytes < 1048576 ? `${(a.bytes / 1024).toFixed(1)} KB` : `${(a.bytes / 1048576).toFixed(1)} MB`;
-    const name = t.path.slice(t.path.lastIndexOf('\\') + 1);
+    const name = baseName(t.path);
     $('audio-info').textContent = `${name} · ${t.path.slice(t.path.lastIndexOf('.') + 1).toUpperCase()} · ${fmtTime(a.dur)} · ${kb}`;
     $('audio-info').title = t.path;
     audioSync();

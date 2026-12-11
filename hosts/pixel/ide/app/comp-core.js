@@ -905,11 +905,13 @@
     return { init, steps };
   }
 
-  // The state of the discrete tracks at the start of a lap (frame 0) and the events inside it:
-  // { start: [op], events: [{ f, ops: [op] }] } with op = { part, prop, v, loops? } or { prop: 'marker', v: name }.
+  // The state of the discrete tracks at the start of a lap (frame 0), the events inside it, and (for a non-looping
+  // clip) discrete keys at frame clip.length applied when the final lap finishes:
+  // { start: [op], events: [{ f, ops: [op] }], end: [op] } with op = { part, prop, v, loops? } or { prop: 'marker', v: name }.
   // In every list the markers come last: what the game does on a marker may play or stop the composite.
   function compileEvents(model, clip) {
     const start = [];
+    const end = [];
     const byFrame = new Map();
     for (const t of clip.tracks) {
       if (!DISC.includes(t.prop)) {
@@ -930,6 +932,8 @@
             byFrame.set(k.f, []);
           }
           byFrame.get(k.f).push({ part: t.part, prop: t.prop, v: k.v, loops: k.loops });
+        } else if (!clip.loop && clip.length > 0 && k.f === clip.length) {
+          end.push({ part: t.part, prop: t.prop, v: k.v, loops: k.loops });
         }
       }
     }
@@ -945,7 +949,7 @@
     }
     const markersLast = (ops) => ops.filter((o) => o.prop !== 'marker').concat(ops.filter((o) => o.prop === 'marker'));
     const events = [...byFrame.entries()].sort((a, b) => a[0] - b[0]).map(([f, ops]) => ({ f, ops: markersLast(ops) }));
-    return { start: markersLast(start), events };
+    return { start: markersLast(start), events, end };
   }
 
   // the plan of a clip: what play() does (used by exportSf and the tests)
@@ -1011,6 +1015,7 @@
     };
     plan.start.forEach(mark);
     plan.events.forEach((e) => e.ops.forEach(mark));
+    plan.end.forEach(mark);
     const L = [];
     L.push(`    func play_${clip.name}(loops, onEnd)`);
     L.push('        let me = self');
@@ -1024,6 +1029,23 @@
     const startLines = [];
     for (const op of plan.start) {
       startLines.push(...opCode(model, op, fps));
+    }
+    const lapResetLines = [];
+    if (!clip.loop) {
+      for (const p of plan.parts) {
+        if (p.steps.length === 0) {
+          continue;
+        }
+        for (const k of CONT) {
+          if (p.init[k] !== undefined) {
+            lapResetLines.push(`p_${p.id}.${SETTER[k]}(${fmt(p.init[k])})`);
+          }
+        }
+      }
+    }
+    const endLines = [];
+    for (const op of plan.end) {
+      endLines.push(...opCode(model, op, fps));
     }
     const emitStart = (ind) => startLines.map((s) => `${ind}${s}`);
     // the start values of the moved properties, then their steps
@@ -1066,13 +1088,19 @@
     L.push('                return');
     L.push('            end');
     L.push('            if n < laps then');
+    for (const s of lapResetLines) {
+      L.push(`                ${s}`);
+    }
     for (const s of startLines) {
       L.push(`                ${s}`);
     }
-    if (startLines.length === 0) {
+    if (lapResetLines.length === 0 && startLines.length === 0) {
       L.push('                return');
     }
     L.push('            else');
+    for (const s of endLines) {
+      L.push(`                ${s}`);
+    }
     L.push('                me.clipName = nil');
     L.push('                if onEnd ~= nil then');
     L.push('                    onEnd(me)');
