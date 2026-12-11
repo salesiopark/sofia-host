@@ -8,6 +8,7 @@ Sofia 언어의 **호스트**(Sofia 프로그램을 특정 환경에서 실행�
 | 호스트 | 폴더 | 설명 |
 |---|---|---|
 | pixel | `hosts/pixel/` | 2D 픽셀 게임(640x480, SDL3, CPU 렌더링) |
+| rp2040 | `hosts/rp2040/` | Raspberry Pi Pico(RP2040) MCU 보드 호스트 (USB CDC 업로드, Pin/Adc/Pwm, UF2 펌웨어 포함) |
 | arduino | (예정) | |
 
 ## 구조

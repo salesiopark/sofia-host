@@ -1,10 +1,11 @@
 {
   "platform": "win-x64",
-  "build": ["build.py"],
+  "requires": "1.0.1",
+  "build": ["build.py", "--out", "{build}"],
   "exclude": [
     "release.json", ".gitignore",
-    "tests.py", "doc/", "discussion/",
-    "firmware/", "build/uf2-*",
+    "tests.py", "doc/", "discussion/", "ide/core/test/",
+    "firmware/", "build/",
     "build.py", "*.c", "*.h"
   ]
 }

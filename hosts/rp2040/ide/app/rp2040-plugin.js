@@ -25,28 +25,46 @@ function rp2040ProjectFiles(name) {
   ];
 }
 
-function resolvePython(core) {
+function resolvePython(ctx) {
+  const s = ctx && typeof ctx.settings === 'function' ? ctx.settings() : null;
+  if (s && s.python) {
+    return s.python;
+  }
   if (process.env.SOFIA_PYTHON) {
     return process.env.SOFIA_PYTHON;
   }
-  if (core && typeof core.findPython === 'function') {
-    const p = core.findPython();
+  if (ctx && typeof ctx.bundled === 'function') {
+    const b = ctx.bundled();
+    const own = b ? path.join(b, 'python', 'python.exe') : '';
+    if (process.platform === 'win32' && own && fs.existsSync(own)) {
+      return own;
+    }
+  }
+  if (ctx && ctx.core && typeof ctx.core.findPython === 'function') {
+    const p = ctx.core.findPython();
     if (p) {
       return p;
     }
   }
-  return 'python';
+  return process.platform === 'win32' ? 'python' : 'python3';
 }
 
-function runRp2040Tool(core, args, timeoutMs = 15000) {
-  const py = resolvePython(core);
+function runRp2040Tool(ctx, args, timeoutMs = 15000) {
+  const py = resolvePython(ctx);
   const tool = path.join(HOST_ROOT, 'rp2040.py');
   return new Promise((resolve) => {
     if (!fs.existsSync(tool)) {
       resolve({ code: 1, stdout: '', stderr: `rp2040.py not found: ${tool}` });
       return;
     }
-    execFile(py, ['-X', 'utf8', tool, ...args], { encoding: 'utf8', timeout: timeoutMs }, (err, stdout, stderr) => {
+    const env = Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' });
+    if (ctx && ctx.core && typeof ctx.core.resolveLayout === 'function' && typeof ctx.bundled === 'function') {
+      const lay = ctx.core.resolveLayout(ctx.bundled());
+      if (lay && lay.coreRoot) {
+        env.SOFIA_SCRIPT_DIR = lay.coreRoot;
+      }
+    }
+    execFile(py, ['-X', 'utf8', tool, ...args], { encoding: 'utf8', timeout: timeoutMs, env }, (err, stdout, stderr) => {
       resolve({
         code: err ? (typeof err.code === 'number' ? err.code : 1) : 0,
         stdout: stdout || '',
@@ -57,14 +75,14 @@ function runRp2040Tool(core, args, timeoutMs = 15000) {
 }
 
 function createRp2040Plugin(ctx) {
-  const { core, dialog } = ctx;
+  const { dialog } = ctx;
 
   async function checkStatus(preferredPort) {
     const args = ['--status', '--json'];
     if (preferredPort) {
       args.push('--port', String(preferredPort));
     }
-    const r = await runRp2040Tool(core, args, 10000);
+    const r = await runRp2040Tool(ctx, args, 10000);
     try {
       return JSON.parse(r.stdout.trim());
     } catch (_) {
@@ -88,7 +106,7 @@ function createRp2040Plugin(ctx) {
     if (opts && opts.port) {
       args.push('--port', String(opts.port));
     }
-    const r = await runRp2040Tool(core, args, 25000);
+    const r = await runRp2040Tool(ctx, args, 25000);
     try {
       return JSON.parse(r.stdout.trim());
     } catch (_) {
@@ -126,19 +144,19 @@ function createRp2040Plugin(ctx) {
       'rp:stop': async (e, port) => {
         const args = ['--stop'];
         if (port) args.push('--port', String(port));
-        const r = await runRp2040Tool(core, args, 8000);
+        const r = await runRp2040Tool(ctx, args, 8000);
         return { ok: r.code === 0, message: (r.stdout + r.stderr).trim() };
       },
       'rp:erase': async (e, port) => {
         const args = ['--erase'];
         if (port) args.push('--port', String(port));
-        const r = await runRp2040Tool(core, args, 10000);
+        const r = await runRp2040Tool(ctx, args, 10000);
         return { ok: r.code === 0, message: (r.stdout + r.stderr).trim() };
       },
       'rp:bootsel': async (e, port) => {
         const args = ['--bootsel'];
         if (port) args.push('--port', String(port));
-        const r = await runRp2040Tool(core, args, 8000);
+        const r = await runRp2040Tool(ctx, args, 8000);
         return { ok: r.code === 0, message: (r.stdout + r.stderr).trim() };
       },
       'rp:firmwareInfo': () => {

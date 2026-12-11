@@ -42,23 +42,25 @@ def run(cmd, cwd=HERE):
         sys.exit(r.returncode)
 
 
-def build_pc_tools():
-    os.makedirs(BUILD_DIR, exist_ok=True)
+def build_pc_tools(out_dir=BUILD_DIR, regen_hostlist=True):
+    os.makedirs(out_dir, exist_ok=True)
     sofia_src = sorted(glob.glob(os.path.join(SOFIA_2C, 'src', '*.c')))
 
-    # 1. hostlist_gen (links rp_regs.h + sofia-script/2-c)
-    hl_exe = os.path.join(BUILD_DIR, 'hostlist_gen' + EXE)
-    run([CC] + COMMON_FLAGS + [
-        os.path.join(FW_DIR, 'hostlist_gen.c'),
-        os.path.join(FW_DIR, 'rp_crc.c'),
-    ] + sofia_src + ['-o', hl_exe, '-lm'])
+    if regen_hostlist:
+        # 1. hostlist_gen (links rp_regs.h + sofia-script/2-c)
+        os.makedirs(BUILD_DIR, exist_ok=True)
+        hl_exe = os.path.join(BUILD_DIR, 'hostlist_gen' + EXE)
+        run([CC] + COMMON_FLAGS + [
+            os.path.join(FW_DIR, 'hostlist_gen.c'),
+            os.path.join(FW_DIR, 'rp_crc.c'),
+        ] + sofia_src + ['-o', hl_exe, '-lm'])
 
-    # Generate hostlist.txt right next to rp2040.py
-    hl_txt = os.path.join(HERE, 'hostlist.txt')
-    run([hl_exe, hl_txt])
+        # Generate hostlist.txt right next to rp2040.py
+        hl_txt = os.path.join(HERE, 'hostlist.txt')
+        run([hl_exe, hl_txt])
 
     # 2. sim_rp2040 (links exact firmware modules + MCU profile Sofia VM)
-    sim_exe = os.path.join(BUILD_DIR, 'sim_rp2040' + EXE)
+    sim_exe = os.path.join(out_dir, 'sim_rp2040' + EXE)
     fw_core = [
         os.path.join(FW_DIR, 'sim_rp2040.c'),
         os.path.join(FW_DIR, 'rp_alloc.c'),
@@ -69,7 +71,7 @@ def build_pc_tools():
     ]
     extra_libs = ['-lm'] if os.name == 'nt' else ['-lm', '-lpthread']
     run([CC] + COMMON_FLAGS + MCU_PROFILE_DEFS + fw_core + sofia_src + ['-o', sim_exe] + extra_libs)
-    print(f'Built PC tools: {hl_exe}, {sim_exe}', flush=True)
+    print(f'Built PC tools: {sim_exe}', flush=True)
 
 
 def build_uf2(board='pico'):
@@ -127,6 +129,24 @@ def main(argv):
         idx = argv.index('--board')
         if idx + 1 < len(argv):
             board = argv[idx + 1]
+    out_dir = None
+    if '--out' in argv:
+        idx = argv.index('--out')
+        if idx + 1 < len(argv):
+            out_dir = os.path.abspath(argv[idx + 1])
+
+    if out_dir:
+        build_pc_tools(out_dir=out_dir, regen_hostlist=False)
+        if do_uf2:
+            build_uf2(board=board)
+        src_uf2 = os.path.join(BUILD_DIR, 'sofia-rp2040.uf2')
+        if not os.path.isfile(src_uf2):
+            print(f'ERROR: pre-built UF2 not found at {src_uf2}; run `python build.py --uf2` first', file=sys.stderr)
+            sys.exit(1)
+        shutil.copy2(src_uf2, os.path.join(out_dir, 'sofia-rp2040.uf2'))
+        print(f'Staged release artifacts in {out_dir}', flush=True)
+        return
+
     build_pc_tools()
     if do_uf2:
         build_uf2(board=board)

@@ -82,7 +82,7 @@ def main(argv):
     if dirty and '--allow-dirty' not in argv:
         sys.exit(f'make_release: hosts/{hid} has changes that are not committed:\n{dirty}')
     version, platform = manifest['version'], rel['platform']
-    language = sofia_script_version()
+    language = rel.get('requires') or sofia_script_version()
 
     tracked = [p[len(f'hosts/{hid}/'):] for p in git('ls-files', '-z', '--', f'hosts/{hid}').split('\0') if p]
     files = sorted(p for p in tracked if not excluded(p, rel['exclude']))
