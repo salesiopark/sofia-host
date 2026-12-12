@@ -8,7 +8,7 @@ Sofia 언어 **공식 호스트 플러그인 레지스트리** 저장소입니�
 | 호스트 (`id`) | 저장소 | 설명 |
 |---|---|---|
 | `pixel` | [sofia-host-pixel](https://github.com/salesiopark/sofia-host-pixel) | 2D 픽셀 게임 호스트 (640×480, SDL3, Box2D, 도트·Shape·복합개체 편집기) |
-| `rp2040` | [sofia-host-mcu](https://github.com/salesiopark/sofia-host-mcu) (`hosts/rp2040/`) | Raspberry Pi Pico(RP2040) MCU 보드 호스트 (USB CDC 업로드, `Pin`·`Adc`·`Pwm`, 사전 빌드 `.uf2`) |
+| `rp2040` | [sofia-host-chaino](https://github.com/salesiopark/sofia-host-chaino) (`hosts/rp2040/`) | Raspberry Pi Pico(RP2040) MCU 보드 호스트 (USB CDC 업로드, `Pin`·`Adc`·`Pwm`, 사전 빌드 `.uf2`) |
 
 ## 로컬 개발 폴더 구조
 
@@ -20,7 +20,7 @@ Sofia/
   sofia-ide/             코어 IDE (옆 폴더의 플러그인 패키지와 컬렉션을 자동 발견)
   sofia-host/            공식 호스트 레지스트리 (catalog.json, tools/make_release.py)
   sofia-host-pixel/      단일 호스트 패키지 저장소 (루트에 sofia-plugin.json)
-  sofia-host-mcu/        MCU 보드 호스트 컬렉션 저장소 (sofia-plugins.json + hosts/rp2040/)
+  sofia-host-chaino/     MCU 보드 호스트 컬렉션 저장소 (sofia-plugins.json + hosts/rp2040/)
 ```
 
 `sofia-ide`는 저장소 이름을 추측하지 않고, 옆 폴더의 `sofia-plugin.json`(단일 패키지) 또는 `sofia-plugins.json`(컬렉션)을 자동으로 찾아 "이 PC의 호스트"에 표시합니다.
@@ -31,7 +31,7 @@ Sofia/
 
 ```
 python tools/make_release.py ../sofia-host-pixel
-python tools/make_release.py ../sofia-host-mcu/hosts/rp2040
+python tools/make_release.py ../sofia-host-chaino/hosts/rp2040
 ```
 
 1. 패키지 폴더에 커밋되지 않은 변경이 없는지, 옆 `sofia-script`가 선언된 태그와 일치하는지 확인합니다.

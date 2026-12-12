@@ -4,7 +4,7 @@
 
 Examples:
     python tools/make_release.py ../sofia-host-pixel
-    python tools/make_release.py ../sofia-host-mcu/hosts/rp2040
+    python tools/make_release.py ../sofia-host-chaino/hosts/rp2040
 
   1. checks that the package folder has no uncommitted git changes and verifies sofia-script tag compatibility;
   2. builds the runtime with <package>/release.json's "build" command (run by this Python in the package folder;
