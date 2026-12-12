@@ -16,9 +16,9 @@
     },
     {
       "id": "rp2040",
-      "name": "RP2040",
+      "name": "Chaino",
       "version": "0.2.0",
-      "description": "Raspberry Pi Pico(RP2040) 보드 호스트: USB CDC로 .sfc를 업로드해 보드에서 실행하고 Pin/Adc/Pwm을 제어한다",
+      "description": "Chaino RP2040 보드 호스트: USB CDC로 .sfc를 업로드해 보드에서 실행하고 Pin/Adc/Pwm을 제어한다",
       "platform": "win-x64",
       "requires": {
         "sofia-script": "1.0.1"
